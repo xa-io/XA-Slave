@@ -31037,4 +31037,52 @@ It's best to do this when you're rank 6+ so you have access to plot bidding.</va
   <data name="SD6E71305F0461061" xml:space="preserve">
     <value>Waiting in game for the next supply visit.</value>
   </data>
+  <data name="S82E8C6DDC68951B0" xml:space="preserve">
+    <value>New slots</value>
+  </data>
+  <data name="SA3C6DCDA40FB34A8" xml:space="preserve">
+    <value>Slots left</value>
+  </data>
+  <data name="S9C1E28BBFC43E7DE" xml:space="preserve">
+    <value>Gil needed</value>
+  </data>
+  <data name="SAA0E972FF9AAD6ED" xml:space="preserve">
+    <value>{0} slots needed / {1} free</value>
+  </data>
+  <data name="S379B77C8ADF6657F" xml:space="preserve">
+    <value>Possible shortage</value>
+  </data>
+  <data name="SE1D7DE25EB138E5A" xml:space="preserve">
+    <value>Slot estimate assumes no room in unmeasured partial stacks.</value>
+  </data>
+  <data name="SCCA0017470F5C1EB" xml:space="preserve">
+    <value>{0} slots needed. Add more Tonys.</value>
+  </data>
+  <data name="S5DF890AA4BBADF4F" xml:space="preserve">
+    <value>Export the updated Tony list and have the FO user import it before starting.</value>
+  </data>
+  <data name="S7D29633825186C70" xml:space="preserve">
+    <value>The FO user must import the latest Tony export.</value>
+  </data>
+  <data name="S9E20659593910F6C" xml:space="preserve">
+    <value>World Transfer Queue</value>
+  </data>
+  <data name="SB991A268D3CCC454" xml:space="preserve">
+    <value>Dalamud Badges</value>
+  </data>
+  <data name="S215F67CE33117488" xml:space="preserve">
+    <value>Test Badge</value>
+  </data>
+  <data name="S59B98DBD3E47495C" xml:space="preserve">
+    <value>Fundraiser #1 Donor</value>
+  </data>
+  <data name="S5DF9ACDF780B2D97" xml:space="preserve">
+    <value>Select badges to display locally on your title screen.</value>
+  </data>
+  <data name="S0B1321847889713B" xml:space="preserve">
+    <value>Awarded for testing badges.</value>
+  </data>
+  <data name="SCC4E44202F40F01F" xml:space="preserve">
+    <value>Awarded for participating in the first patch fundraiser.</value>
+  </data>
 </root>

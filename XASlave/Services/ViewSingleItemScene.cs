@@ -65,6 +65,8 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
     private bool captured, preempted, disposed, constructed, cleanupBlocked;
     private int ownThread, ownOperation;
     private long retryAfter, leaseStarted;
+    private const int StillRenderIntervalMs = 100;
+    private long nextStillRenderAt;
     private float yaw, pitch, roll, zoom = 1, panX, panY, baseHeight = 5;
     private Vector2 viewport = new(640, 440);
     private long stillReadyAt;
@@ -112,7 +114,7 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
         this.contract = contract;
         this.retireFilter = retireFilter;
         ValidateLayouts();
-        using var registration = ViewSingleItemRendererHookState.GetSyncRoot().EnterScope();
+        using var registration = ViewSingleItemRendererHookState.GetSyncRoot(contract).EnterScope();
         try
         {
             AddProof(disk, 0x9CE150, 0x14D); // CharaView constructor
@@ -248,6 +250,7 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
                 target.Enable();
                 proofs.Add((target.Rva, NearbyZoneNativeBinding.Read(moduleBase + target.Rva, target.Length)));
             }
+            proofs.Sort(static (left, right) => left.Rva.CompareTo(right.Rva));
         }
         catch
         {
@@ -407,11 +410,12 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
 
     internal static bool MatchesNativeBytes(nint address, byte[] expected)
     {
-        // Recheck access and every byte on each call without allocating a copy
-        // of each native function body. Do not cache successful validation.
         NearbyZoneNativeBinding.RequireReadable(address, expected.Length);
-        return new ReadOnlySpan<byte>((void*)address, expected.Length).SequenceEqual(expected);
+        return NativeBytesEqual(address, expected);
     }
+
+    private static bool NativeBytesEqual(nint address, byte[] expected)
+        => new ReadOnlySpan<byte>((void*)address, expected.Length).SequenceEqual(expected);
 
     internal void Validate()
     {
@@ -419,12 +423,17 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+            var memory = new NearbyZoneNativeBinding.ReadableRegionCursor();
             foreach (var proof in proofs)
-                if (!MatchesNativeBytes(moduleBase + proof.Rva, proof.Bytes))
+            {
+                var address = moduleBase + proof.Rva;
+                memory.RequireReadable(address, proof.Bytes.Length);
+                if (!NativeBytesEqual(address, proof.Bytes))
                 {
                     preempted = true; RetireFilterSafely();
                     throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S4DF6AB6D3DFC248B"), originalMessageText => new InvalidOperationException(originalMessageText));
                 }
+            }
             if (hooks.Any(hook => hook.IsDisposed || !hook.IsEnabled))
             {
                 preempted = true; RetireFilterSafely();
@@ -680,7 +689,7 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
 
     private bool OwnOperation(int operation) => ownThread == Environment.CurrentManagedThreadId && ownOperation == operation;
 
-    internal void Tick(long frame)
+    internal void Tick(long frame, bool confirmedStill)
     {
         Validate();
         lock (sync)
@@ -689,7 +698,13 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
             if (preempted || (view != null && !OwnsCharacter())) ReleaseLocked();
             TryLease();
             if (view == null) return;
-            RunOwned(3, () => view->Render(unchecked((uint)frame)));
+            var now = Environment.TickCount64;
+            if (!confirmedStill || !animationPaused || animationPlaying || view->State != 6
+                || view->CharacterDataCopied || view->CharacterLoaded || now >= nextStillRenderAt)
+            {
+                RunOwned(3, () => view->Render(unchecked((uint)frame)));
+                nextStillRenderAt = now + StillRenderIntervalMs;
+            }
             if (preempted || !OwnsCharacter()) { ReleaseLocked(); return; }
             if (IsStandaloneModel && !accessoryProjected)
             {
@@ -713,6 +728,7 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
 
     private void ResetStillState()
     {
+        nextStillRenderAt = 0;
         stillReadyAt = 0; stillGeometry = pausedGeometry = 0; animationPaused = ownsPauseReason = false;
         fullGeometryModel = fullGeometryResource = 0;
         fullGeometryAttributes = fullGeometryShapes = 0; fullGeometryVisible = false;
@@ -1113,10 +1129,13 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
                 StatusText = global::XASlave.Localization.UiMessage.Store(ref statusMessage, global::XASlave.Localization.UiMessage.Key("SF74A63450333D10E"));
                 return null;
             }
-            ReadinessDiagnostic = $"stage=scene-loading; slot={slot}; state={view->State}; "
-                + $"appearancePending={view->CharacterDataCopied}; modelPending={view->CharacterLoaded}; character=0x{character:X}";
             if (view->State != 6 || view->CharacterDataCopied || view->CharacterLoaded)
-            { StatusText = global::XASlave.Localization.UiMessage.Store(ref statusMessage, global::XASlave.Localization.UiMessage.Key("SB13AFB9ECF0A1AFE")); return null; }
+            {
+                ReadinessDiagnostic = $"stage=scene-loading; slot={slot}; state={view->State}; "
+                    + $"appearancePending={view->CharacterDataCopied}; modelPending={view->CharacterLoaded}; character=0x{character:X}";
+                StatusText = global::XASlave.Localization.UiMessage.Store(ref statusMessage, global::XASlave.Localization.UiMessage.Key("SB13AFB9ECF0A1AFE"));
+                return null;
+            }
             if (!ConfirmStillOwner() || !AnimationReadyForDisplay())
             {
                 animationPaused = false;
@@ -1126,10 +1145,13 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
             var camera = view->Camera;
             var assignedCamera = Marshal.ReadIntPtr(SceneSlot(slot));
             var contexts = ContextCount(slot);
-            ReadinessDiagnostic = $"stage=scene-camera; slot={slot}; camera=0x{(nint)camera:X}; "
-                + $"assigned=0x{assignedCamera:X}; contexts={contexts}";
             if (camera == null || assignedCamera != (nint)camera || contexts != 1)
-            { StatusText = global::XASlave.Localization.UiMessage.Store(ref statusMessage, global::XASlave.Localization.UiMessage.Key("SA97DAEFE4B037DB2")); return null; }
+            {
+                ReadinessDiagnostic = $"stage=scene-camera; slot={slot}; camera=0x{(nint)camera:X}; "
+                    + $"assigned=0x{assignedCamera:X}; contexts={contexts}";
+                StatusText = global::XASlave.Localization.UiMessage.Store(ref statusMessage, global::XASlave.Localization.UiMessage.Key("SA97DAEFE4B037DB2"));
+                return null;
+            }
             NearbyZoneNativeBinding.RequireReadable((nint)camera, sizeof(SceneCamera));
             var offscreen = OffscreenRenderingManager.Instance();
             NearbyZoneNativeBinding.RequireReadable((nint)offscreen, sizeof(OffscreenRenderingManager));
@@ -1175,6 +1197,7 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
             var height = baseHeight * zoom;
             panX = Math.Clamp(panX + Math.Clamp(deltaPanX, -1, 1) * height, -20, 20);
             panY = Math.Clamp(panY + Math.Clamp(deltaPanY, -1, 1) * height, -20, 20);
+            nextStillRenderAt = 0;
             ApplyCamera();
         }
     }
@@ -1183,13 +1206,13 @@ internal sealed unsafe partial class ViewSingleItemScene : IDisposable
     {
         NearbyZoneNativeBinding.RequireFramework();
         if (!float.IsFinite(size.X) || !float.IsFinite(size.Y) || size.X < 1 || size.Y < 1) return;
-        lock (sync) { viewport = Vector2.Clamp(size, new Vector2(1), new Vector2(16384)); ApplyCamera(); }
+        lock (sync) { viewport = Vector2.Clamp(size, new Vector2(1), new Vector2(16384)); nextStillRenderAt = 0; ApplyCamera(); }
     }
 
     internal void ResetCamera()
     {
         Validate();
-        lock (sync) { yaw = pitch = roll = panX = panY = 0; zoom = 1; ApplyCamera(); }
+        lock (sync) { yaw = pitch = roll = panX = panY = 0; zoom = 1; nextStillRenderAt = 0; ApplyCamera(); }
     }
 
     private void ApplyCamera()

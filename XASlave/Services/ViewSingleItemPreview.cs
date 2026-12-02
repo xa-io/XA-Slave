@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -50,7 +51,7 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
     private bool disposed;
     private long frame, revision, revisionStarted;
     private long invalidRevision;
-    private long lastDiagnosticAt, lastFilterDiagnosticAt, lastRenderErrorAt;
+    private long nextDiagnosticCheckAt, lastDiagnosticAt, lastFilterDiagnosticAt, lastRenderErrorAt;
     private string lastDiagnostic = string.Empty;
     private Filter? pendingRenderFailure;
     private string textureDiagnostic = "not-read";
@@ -59,6 +60,7 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
     private IReadOnlyList<ViewSingleItemChoice> choices = Array.Empty<ViewSingleItemChoice>();
     private ImageIdentity? imageIdentity;
     private IDalamudTextureWrap? retainedImage;
+    private long displayedRevision = -1;
     private int sceneImageRetirement;
     private Vector2 viewport;
     private Vector2 requestedViewport;
@@ -74,7 +76,30 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
     private sealed record ModelIdentity(nint Model, nint Resource, nint Owner, uint Slot, int Choice,
         MaterialIdentity[] Materials, uint Attributes = 0, uint Shapes = 0);
     private sealed record Filter(InspectOutfitIdentity Player, nint Character, nint[] Owners, ModelIdentity[] Models, int Selected,
-        long Deadline, long Revision, long Frame, RenderDiagnostics Diagnostics, string SelectionInfo);
+        long Deadline, long Revision, long Frame, RenderDiagnostics Diagnostics, string SelectionInfo, MeshLookup Lookup);
+
+    private sealed class MeshLookup
+    {
+        internal readonly FrozenSet<nint> Owners;
+        internal readonly FrozenSet<nint> ModelAddresses;
+        internal readonly FrozenDictionary<(nint Model, nint Resource), int> ModelIndices;
+
+        internal MeshLookup(nint[] owners, ModelIdentity[] models)
+        {
+            Owners = owners.ToFrozenSet();
+            var addresses = new HashSet<nint>();
+            var indices = new Dictionary<(nint Model, nint Resource), int>(models.Length);
+            for (var index = 0; index < models.Length; index++)
+            {
+                var model = models[index];
+                addresses.Add(model.Model);
+                // Capture order matters if two identities have the same native address and resource.
+                indices.TryAdd((model.Model, model.Resource), index);
+            }
+            ModelAddresses = addresses.ToFrozenSet();
+            ModelIndices = indices.ToFrozenDictionary();
+        }
+    }
     // All counters belong to one revision. Old workers cannot overwrite a newer
     // revision's acknowledgement, and heartbeat publications share this state.
     private sealed class RenderDiagnostics
@@ -127,7 +152,7 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
             throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S94B5DBAC63D01E98"), originalMessageText => new InvalidOperationException(originalMessageText));
         moduleBase = module.BaseAddress;
         var original = pe.GetSectionData(meshGateRva).GetContent(0, MeshGateLength).ToArray();
-        using var hookRegistration = ViewSingleItemRendererHookState.GetSyncRoot().EnterScope();
+        using var hookRegistration = ViewSingleItemRendererHookState.GetSyncRoot(Contract).EnterScope();
         var savedEntry = ViewSingleItemRendererHookState.ReadSavedEntry(moduleBase + meshGateRva, MeshGateLength);
         var loaded = NearbyZoneNativeBinding.Read(moduleBase + meshGateRva, MeshGateLength);
         if (!ViewSingleItemRendererHookState.MatchesSupportedCode(original, loaded, savedEntry))
@@ -189,6 +214,12 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
 
     internal void Validate()
     {
+        ValidateRenderer();
+        scene.Validate();
+    }
+
+    private void ValidateRenderer()
+    {
         NearbyZoneNativeBinding.RequireFramework();
         ObjectDisposedException.ThrowIf(disposed, this);
         DrainSceneImageRetirement();
@@ -197,7 +228,6 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
             Clear();
             throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("SF8EBB11384EF76AB"), originalMessageText => new InvalidOperationException(originalMessageText));
         }
-        scene.Validate();
     }
 
     private NativeCharacter* ResolveInspectionCharacter(InspectOutfitSnapshot snapshot)
@@ -457,15 +487,23 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
 
     internal void Tick(long frameworkFrame)
     {
-        Validate(); frame = frameworkFrame;
-        if (source == null || selection == 105) return;
-        if (selection == 106)
+        frame = frameworkFrame;
+        if (source == null || selection is 105 or 106)
         {
-            Furniture.Tick();
-            StatusText = global::XASlave.Localization.UiMessage.Store(ref statusMessage, Furniture.StatusMessage);
+            Validate();
+            if (source != null && selection == 106)
+            {
+                Furniture.Tick();
+                StatusText = global::XASlave.Localization.UiMessage.Store(ref statusMessage, Furniture.StatusMessage);
+            }
             return;
         }
-        scene.Tick(frameworkFrame);
+        // Scene.Tick validates the scene immediately before accessing the clone.
+        ValidateRenderer();
+        var current = Volatile.Read(ref filter);
+        var confirmedStill = retainedImage != null && current != null && displayedRevision == current.Revision
+            && IsCurrentFilter(current) && !animationClip.IsRecording && !animationClip.Playing;
+        scene.Tick(frameworkFrame, confirmedStill);
         DrainSceneImageRetirement();
         UpdateRecordedAnimation();
         if (selection != null) Refresh(source);
@@ -485,12 +523,13 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
             var character = scene.GetCharacter();
             if (character == null)
             { Volatile.Write(ref filter, null); StatusText = global::XASlave.Localization.UiMessage.Store(ref statusMessage, scene.StatusTextMessage); return false; }
+            var priorModels = Volatile.Read(ref filter)?.Models;
             var models = new List<ModelIdentity>();
             var owners = new List<nint>();
             var descendants = new HashSet<nint>();
             var roots = new List<(nint Draw, int Choice)>();
             owners.Add((nint)character->DrawObject);
-            CaptureModels((CharacterBase*)character->DrawObject, scene.IsStandaloneModel ? selection.Value : -1, models);
+            CaptureModels((CharacterBase*)character->DrawObject, scene.IsStandaloneModel ? selection.Value : -1, models, priorModels);
             for (var index = 0; index < 3; index++)
             {
                 // Weapon is the owned scene object; DrawData.DrawObject is only its attachment cache.
@@ -502,13 +541,14 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
                 // an independently equipped shield/tool remains its own choice.
                 var weaponChoice = index == 1 && !HasPairedWeapon ? 1 : 0;
                 owners.Add((nint)weapon);
-                CaptureModels((CharacterBase*)weapon, weaponChoice, models);
+                CaptureModels((CharacterBase*)weapon, weaponChoice, models, priorModels);
                 roots.Add(((nint)weapon, weaponChoice));
             }
             // Capture descendant owners even when their model arrays are still empty.
             // Weapons are classified first so attachments keep their weapon choice.
-            foreach (var root in roots) CaptureChildren((SceneObject*)root.Draw, root.Choice, owners, models, descendants);
-            CaptureChildren((SceneObject*)character->DrawObject, scene.IsStandaloneModel ? selection.Value : -2, owners, models, descendants);
+            foreach (var root in roots) CaptureChildren((SceneObject*)root.Draw, root.Choice, owners, models, descendants, previous: priorModels);
+            CaptureChildren((SceneObject*)character->DrawObject, scene.IsStandaloneModel ? selection.Value : -2, owners, models, descendants,
+                previous: priorModels);
             var previous = Volatile.Read(ref filter);
             var change = previous == null ? "scene-ready"
                 : previous.Selected != selection.Value ? "selection"
@@ -522,9 +562,16 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
                 revisionStarted = Environment.TickCount64;
             }
             // Immutable value identities cross to render workers; none are dereferenced later.
-            var fresh = new Filter(snapshot.Identity, (nint)character, owners.ToArray(), models.ToArray(), selection.Value,
+            var heartbeat = change.Length == 0 ? previous : null;
+            var publishedOwners = heartbeat?.Owners ?? owners.ToArray();
+            var publishedModels = heartbeat != null
+                && heartbeat.Models.SequenceEqual(models, ReferenceEqualityComparer.Instance)
+                ? heartbeat.Models : models.ToArray();
+            var lookup = heartbeat?.Lookup ?? new MeshLookup(publishedOwners, publishedModels);
+            var fresh = new Filter(snapshot.Identity, (nint)character, publishedOwners, publishedModels, selection.Value,
                 Environment.TickCount64 + 1000, revision, frame,
-                previous != null && previous.Revision == revision ? previous.Diagnostics : new RenderDiagnostics(), DescribeSelection());
+                previous != null && previous.Revision == revision ? previous.Diagnostics : new RenderDiagnostics(),
+                heartbeat?.SelectionInfo ?? DescribeSelection(), lookup);
             Volatile.Write(ref filter, fresh);
             if (change.Length != 0) LogFilterChange(previous, fresh, change);
             return true;
@@ -532,7 +579,7 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
     }
 
     private static void CaptureChildren(SceneObject* parent, int choice, List<nint> owners, List<ModelIdentity> models,
-        HashSet<nint> descendants, int depth = 0)
+        HashSet<nint> descendants, int depth = 0, ModelIdentity[]? previous = null)
     {
         if (depth > 8 || owners.Count > 64) throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S4DC83950EB0C04DF"), originalMessageText => new InvalidOperationException(originalMessageText));
         NearbyZoneNativeBinding.RequireReadable((nint)parent, sizeof(SceneObject));
@@ -553,9 +600,9 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
                 if (child->GetObjectType() == FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase)
                 {
                     owners.Add((nint)child);
-                    CaptureModels((CharacterBase*)child, choice, models);
+                    CaptureModels((CharacterBase*)child, choice, models, previous);
                 }
-                CaptureChildren(child, choice, owners, models, descendants, depth + 1);
+                CaptureChildren(child, choice, owners, models, descendants, depth + 1, previous);
             }
             child = child->NextSiblingObject;
             if (child == first) break; // Native siblings form a circular list.
@@ -568,6 +615,7 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
         for (var index = 0; index < previous.Length; index++)
         {
             var old = previous[index]; var fresh = current[index];
+            if (ReferenceEquals(old, fresh)) continue;
             if (old.Model != fresh.Model || old.Resource != fresh.Resource || old.Owner != fresh.Owner
                 || old.Slot != fresh.Slot || old.Choice != fresh.Choice || !old.Materials.SequenceEqual(fresh.Materials))
                 return false;
@@ -575,7 +623,8 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
         return true;
     }
 
-    private static void CaptureModels(CharacterBase* draw, int weaponChoice, List<ModelIdentity> target)
+    private static void CaptureModels(CharacterBase* draw, int weaponChoice, List<ModelIdentity> target,
+        ModelIdentity[]? previous = null)
     {
         NearbyZoneNativeBinding.RequireReadable((nint)draw, sizeof(CharacterBase));
         if (draw->SlotCount < 0 || draw->SlotCount > 32)
@@ -593,22 +642,45 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
                 throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S9F517FB0BB6AD20D"), originalMessageText => new InvalidOperationException(originalMessageText));
             if (model->MaterialCount < 0 || model->MaterialCount > 128 || model->Materials == null)
                 throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("SDE176A44868F47AB"), originalMessageText => new InvalidOperationException(originalMessageText));
-            var materials = new MaterialIdentity[model->MaterialCount];
+            var choice = weaponChoice == -1 ? ModelChoice(index) : weaponChoice;
+            var prior = previous != null && target.Count < previous.Length ? previous[target.Count] : null;
+            if (prior != null && (prior.Model != (nint)model || prior.Resource != (nint)model->ModelResourceHandle
+                || prior.Owner != (nint)draw || prior.Slot != (uint)index || prior.Choice != choice))
+                prior = null;
+            var priorMaterials = prior?.Materials;
+            var materials = priorMaterials != null && priorMaterials.Length == model->MaterialCount
+                ? priorMaterials : new MaterialIdentity[model->MaterialCount];
             if (materials.Length != 0) NearbyZoneNativeBinding.RequireReadable((nint)model->Materials,
                 checked(materials.Length * sizeof(nint)));
             for (var materialIndex = 0; materialIndex < materials.Length; materialIndex++)
             {
                 var material = model->Materials[materialIndex];
-                if (material == null) { materials[materialIndex] = new(0, 0, false); continue; }
-                NearbyZoneNativeBinding.RequireReadable((nint)material, sizeof(Material));
-                var resource = material->MaterialResourceHandle;
-                NearbyZoneNativeBinding.RequireReadable((nint)resource, sizeof(MaterialResourceHandle));
-                var shader = ReadShaderName(resource);
-                materials[materialIndex] = new((nint)material, (nint)resource, IsSkinShader(shader), shader);
+                var saved = materials[materialIndex];
+                MaterialIdentity current;
+                if (material == null)
+                    current = saved != null && saved.Material == 0 ? saved : new(0, 0, false);
+                else
+                {
+                    NearbyZoneNativeBinding.RequireReadable((nint)material, sizeof(Material));
+                    var resource = material->MaterialResourceHandle;
+                    NearbyZoneNativeBinding.RequireReadable((nint)resource, sizeof(MaterialResourceHandle));
+                    var shader = ReadShaderName(resource, saved?.Shader);
+                    current = saved != null && saved.Material == (nint)material && saved.Resource == (nint)resource
+                        && ReferenceEquals(saved.Shader, shader) ? saved
+                        : new((nint)material, (nint)resource, IsSkinShader(shader), shader);
+                }
+                if (ReferenceEquals(current, saved)) continue;
+                // The previous filter may still be in use by a render worker.
+                if (ReferenceEquals(materials, priorMaterials)) materials = (MaterialIdentity[])materials.Clone();
+                materials[materialIndex] = current;
             }
-            var choice = weaponChoice == -1 ? ModelChoice(index) : weaponChoice;
-            target.Add(new((nint)model, (nint)model->ModelResourceHandle, (nint)draw,
-                model->SlotIndex, choice, materials, model->EnabledAttributeIndexMask, model->EnabledShapeKeyIndexMask));
+            var modelResource = (nint)model->ModelResourceHandle;
+            var slot = model->SlotIndex;
+            var attributes = model->EnabledAttributeIndexMask;
+            var shapes = model->EnabledShapeKeyIndexMask;
+            target.Add(prior != null && prior.Resource == modelResource && prior.Slot == slot
+                && ReferenceEquals(prior.Materials, materials) && prior.Attributes == attributes && prior.Shapes == shapes
+                ? prior : new((nint)model, modelResource, (nint)draw, slot, choice, materials, attributes, shapes));
         }
     }
 
@@ -617,7 +689,7 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
     private static bool IsSkinShader(string shader)
         => shader is "skin.shpk" or "charactertattoo.shpk" or "characterocclusion.shpk";
 
-    private static string ReadShaderName(MaterialResourceHandle* material)
+    private static string ReadShaderName(MaterialResourceHandle* material, string? previous)
     {
         if (material->Strings == null || material->ShpkNameOffset >= material->TotalDataSize)
             throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S9C8A6B1495FCD95D"), originalMessageText => new InvalidOperationException(originalMessageText));
@@ -627,7 +699,13 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
         var data = new ReadOnlySpan<byte>(pointer, length);
         var end = data.IndexOf((byte)0);
         if (end < 0) throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("SC866032C1E367A1F"), originalMessageText => new InvalidOperationException(originalMessageText));
-        return Encoding.UTF8.GetString(data[..end]);
+        var name = data[..end];
+        if (previous == null) return Encoding.UTF8.GetString(name);
+        // UTF-8 decoding emits at most one UTF-16 code unit per input byte.
+        Span<char> decoded = stackalloc char[end];
+        var written = Encoding.UTF8.GetChars(name, decoded);
+        var value = decoded[..written];
+        return value.SequenceEqual(previous.AsSpan()) ? previous : new string(value);
     }
 
     private void RenderMesh(ModelRenderer* renderer, ModelRenderer.OnRenderModelParams* parameters,
@@ -644,16 +722,11 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
                 var model = parameters->Model;
                 var callback = model->RenderModelCallback;
                 var owner = callback == null ? 0 : (nint)callback->ThisArg;
-                owned = Array.IndexOf(current.Owners, owner) >= 0;
+                owned = current.Lookup.Owners.Contains(owner);
                 if (owned) Interlocked.Increment(ref current.Diagnostics.Owned);
-                var capturedModel = false;
-                foreach (var identity in current.Models)
-                {
-                    if (identity.Model == (nint)model) capturedModel = true;
-                }
                 if (!owned)
                 {
-                    if (!capturedModel) goto Forward;
+                    if (!current.Lookup.ModelAddresses.Contains((nint)model)) goto Forward;
                     Reject(current, RenderRejection.ModelChanged);
                     InvalidateFilter(current);
                     // A reused address with a different live owner is no longer our preview.
@@ -671,50 +744,48 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
                 { Reject(current, RenderRejection.Invalidated); return; }
                 if (callback == null)
                 { Reject(current, RenderRejection.ModelChanged); InvalidateFilter(current); return; }
-                var matched = false;
-                foreach (var identity in current.Models)
+                if (!current.Lookup.ModelIndices.TryGetValue(((nint)model, (nint)resource), out var identityIndex))
                 {
-                    if (identity.Model != (nint)model || identity.Resource != (nint)resource) continue;
-                    if (model->ModelResourceHandle != resource || model->SlotIndex != identity.Slot
-                        || model->RenderModelCallback == null || (nint)model->RenderModelCallback->ThisArg != identity.Owner)
-                        break;
-                    matched = true;
-                    Interlocked.Increment(ref current.Diagnostics.Matched);
-                    if (!IsCurrentFilter(current))
-                    { Reject(current, RenderRejection.PublicationChanged); return; }
-                    var observation = Volatile.Read(ref filter);
-                    if (observation == null || observation.Revision != current.Revision) return;
-                    Interlocked.CompareExchange(ref current.Diagnostics.ObservedFrame, observation.Frame, -1);
-                    if (identity.Choice != current.Selected) return;
-                    Interlocked.Increment(ref current.Diagnostics.Selected);
-                    // This mesh table and material-index lookup are proved from the exact guarded gate.
-                    if (meshIndex > ushort.MaxValue)
-                    { Reject(current, RenderRejection.MeshUnavailable); return; }
-                    var meshTable = (byte**)((byte*)resource + 0xE8);
-                    var meshes = *meshTable;
-                    if (meshes == null)
-                    { Reject(current, RenderRejection.MeshUnavailable); return; }
-                    var meshMaterial = (ushort*)(meshes + checked((int)meshIndex * 0x24) + 8);
-                    var materialIndex = *meshMaterial;
-                    if (materialIndex >= identity.Materials.Length || model->Materials == null
-                        || materialIndex >= model->MaterialCount)
-                    { Reject(current, RenderRejection.MaterialBounds); return; }
-                    var material = model->Materials[materialIndex];
-                    var saved = identity.Materials[materialIndex];
-                    if (material == null || saved.Material != (nint)material
-                        || saved.Resource != (nint)material->MaterialResourceHandle)
-                    { Reject(current, RenderRejection.MaterialChanged); InvalidateFilter(current); return; }
-                    // Accessory scenes contain only the admitted nonhuman item
-                    // root; all its materials belong to that single item.
-                    if (saved.Skin && current.Selected is not (102 or 103 or 104))
-                    { Reject(current, RenderRejection.Skin); return; }
-                    // A hidden weapon can have loaded models without submitting any mesh.
-                    // Other preview models may confirm suppression, but not this selection.
-                    selected = true;
-                    break;
+                    Reject(current, RenderRejection.ModelChanged);
+                    InvalidateFilter(current);
+                    return;
                 }
-                if (!matched)
+                var identity = current.Models[identityIndex];
+                if (model->ModelResourceHandle != resource || model->SlotIndex != identity.Slot
+                    || model->RenderModelCallback == null || (nint)model->RenderModelCallback->ThisArg != identity.Owner)
                 { Reject(current, RenderRejection.ModelChanged); InvalidateFilter(current); return; }
+                Interlocked.Increment(ref current.Diagnostics.Matched);
+                if (!IsCurrentFilter(current))
+                { Reject(current, RenderRejection.PublicationChanged); return; }
+                var observation = Volatile.Read(ref filter);
+                if (observation == null || observation.Revision != current.Revision) return;
+                Interlocked.CompareExchange(ref current.Diagnostics.ObservedFrame, observation.Frame, -1);
+                if (identity.Choice != current.Selected) return;
+                Interlocked.Increment(ref current.Diagnostics.Selected);
+                // This mesh table and material-index lookup are proved from the exact guarded gate.
+                if (meshIndex > ushort.MaxValue)
+                { Reject(current, RenderRejection.MeshUnavailable); return; }
+                var meshTable = (byte**)((byte*)resource + 0xE8);
+                var meshes = *meshTable;
+                if (meshes == null)
+                { Reject(current, RenderRejection.MeshUnavailable); return; }
+                var meshMaterial = (ushort*)(meshes + checked((int)meshIndex * 0x24) + 8);
+                var materialIndex = *meshMaterial;
+                if (materialIndex >= identity.Materials.Length || model->Materials == null
+                    || materialIndex >= model->MaterialCount)
+                { Reject(current, RenderRejection.MaterialBounds); return; }
+                var material = model->Materials[materialIndex];
+                var saved = identity.Materials[materialIndex];
+                if (material == null || saved.Material != (nint)material
+                    || saved.Resource != (nint)material->MaterialResourceHandle)
+                { Reject(current, RenderRejection.MaterialChanged); InvalidateFilter(current); return; }
+                // Accessory scenes contain only the admitted nonhuman item
+                // root; all its materials belong to that single item.
+                if (saved.Skin && current.Selected is not (102 or 103 or 104))
+                { Reject(current, RenderRejection.Skin); return; }
+                // A hidden weapon can have loaded models without submitting any mesh.
+                // Other preview models may confirm suppression, but not this selection.
+                selected = true;
                 if (!IsCurrentFilter(current))
                 { Reject(current, RenderRejection.PublicationChanged); return; }
             }
@@ -865,14 +936,15 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
         NearbyZoneNativeBinding.RequireFramework();
         DrainPendingRenderFailure();
         if (selection == null) return;
+        var now = Environment.TickCount64;
+        if (now < nextDiagnosticCheckAt) return;
+        nextDiagnosticCheckAt = now + 2000;
         var current = Volatile.Read(ref filter);
         var blocker = GetImageBlocker(current);
         var state = $"{blocker}; {StatusText}; {scene.ReadinessDiagnostic}; {scene.CameraDiagnostic}";
-        var now = Environment.TickCount64;
         // Report changes and recovery once, then one summary every ten seconds
         // while blocked. A changing revision/counter cannot defeat the rate cap.
-        if (lastDiagnosticAt != 0 && (now - lastDiagnosticAt < 2000
-            || (state == lastDiagnostic && (blocker == ImageBlocker.None || now - lastDiagnosticAt < 10000)))) return;
+        if (state == lastDiagnostic && (blocker == ImageBlocker.None || now - lastDiagnosticAt < 10000)) return;
         lastDiagnostic = state; lastDiagnosticAt = now;
         Plugin.Log.Information("[View Item] Preview state: {Selection}; blocker={Blocker}; status={Status}; "
             + "scene={Scene}; camera={Camera}; texture={Texture}; ageMs={Age}; render=[{Render}].",
@@ -933,13 +1005,12 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
             NearbyZoneNativeBinding.RequireReadable((nint)manager, sizeof(RenderTargetManager));
             var texture = manager->GetCharaViewTexture(scene.SlotIndex);
             NearbyZoneNativeBinding.RequireReadable((nint)texture, sizeof(Texture));
-            textureDiagnostic = $"texture=0x{(nint)texture:X}; srv=0x{(nint)texture->D3D11ShaderResourceView:X}; "
-                + $"actual={texture->ActualWidth}x{texture->ActualHeight}; allocated={texture->AllocatedWidth}x{texture->AllocatedHeight}";
             var textureProblem = DescribeTextureProblem((nint)texture->D3D11ShaderResourceView,
                 texture->ActualWidth, texture->ActualHeight, texture->AllocatedWidth, texture->AllocatedHeight);
             if (textureProblem.Length != 0)
             {
-                textureDiagnostic += "; rejected=" + textureProblem;
+                displayedRevision = -1;
+                textureDiagnostic = DescribeTexture(texture) + "; rejected=" + textureProblem;
                 RememberTextureDiagnostic();
                 StatusText = global::XASlave.Localization.UiMessage.Store(ref statusMessage, global::XASlave.Localization.UiMessage.Key("S9018C0FA7D78E95F")); return false;
             }
@@ -951,7 +1022,7 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
             {
                 ReleaseImage();
                 imageIdentity = freshImage;
-                textureDiagnostic += "; state=identity-changed-reconfirming";
+                textureDiagnostic = DescribeTexture(texture) + "; state=identity-changed-reconfirming";
                 RememberTextureDiagnostic();
                 InvalidateFilter(current);
                 revisionStarted = Environment.TickCount64;
@@ -962,13 +1033,21 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
             if (!IsCurrentFilter(current))
             { size = default; return false; }
             image = RetainImage(textureId, size);
-            textureDiagnostic += "; state=retained";
+            if (displayedRevision != current.Revision)
+            {
+                textureDiagnostic = DescribeTexture(texture) + "; state=retained";
+                displayedRevision = current.Revision;
+            }
             ImageUvMax = new Vector2((float)texture->ActualWidth / texture->AllocatedWidth,
                 (float)texture->ActualHeight / texture->AllocatedHeight);
             StatusText = global::XASlave.Localization.UiMessage.Store(ref statusMessage, global::XASlave.Localization.UiMessage.Key("S1AC772397839B282"));
             return true;
         }
     }
+
+    private static string DescribeTexture(Texture* texture) =>
+        $"texture=0x{(nint)texture:X}; srv=0x{(nint)texture->D3D11ShaderResourceView:X}; "
+        + $"actual={texture->ActualWidth}x{texture->ActualHeight}; allocated={texture->AllocatedWidth}x{texture->AllocatedHeight}";
 
     private IDalamudTextureWrap RetainImage(nint textureId, Vector2 size)
     {
@@ -991,6 +1070,7 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
     {
         var image = retainedImage;
         retainedImage = null;
+        displayedRevision = -1;
         // Dalamud releases the retained SRV after draw submission completes.
         image?.Dispose();
     }
@@ -1093,7 +1173,7 @@ internal sealed unsafe partial class ViewSingleItemPreview : IDisposable
         source = null; ornament = null; minion = mount = null; catalog = null;
         selection = null; choices = Array.Empty<ViewSingleItemChoice>();
         revision++;
-        lastDiagnostic = string.Empty; lastDiagnosticAt = lastFilterDiagnosticAt = 0;
+        lastDiagnostic = string.Empty; nextDiagnosticCheckAt = lastDiagnosticAt = lastFilterDiagnosticAt = 0;
         lastRenderErrorAt = 0; textureDiagnostic = "not-read";
         ImageUvMax = Vector2.One;
         imageIdentity = null;

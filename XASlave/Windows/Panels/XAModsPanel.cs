@@ -3328,7 +3328,7 @@ public partial class SlaveWindow
             UiLocale.Native("SDADC2844CE20395E"),
             UiLocale.Native("S04475D8DC1B8F0A7"),
             () => plugin.QueuePositionDisplay.LocalizedStatusText,
-            searchTerms: ["ETA", "elapsed", "queue position", "wait time"]);
+            searchTerms: ["World Transfer Queue", UiLocale.Get("SA67487F2DBAEAB93"), UiLocale.Get("SDADC2844CE20395E"), "world visit", "duty finder", "ETA", "elapsed", "queue position", "wait time"]);
         AddSavedFeatureEntry(
             ToonModsSection.GameMods,
             "replace-unowned-mount-hotbars",
@@ -4027,6 +4027,35 @@ public partial class SlaveWindow
             SaveConfiguration();
         }
 
+        void DrawDalamudBadges()
+        {
+            ImGui.TextUnformatted(UiLocale.Get("SB991A268D3CCC454"));
+            using (ImRaii.TextWrapPos(0f))
+                ImGui.TextDisabled(UiLocale.Get("S5DF9ACDF780B2D97"));
+
+            var atlas = plugin.DalamudBadges.GetAtlas();
+            foreach (var badge in DalamudBadgeOverlay.Badges)
+            {
+                if (atlas != null)
+                {
+                    var (uv0, uv1) = badge.IconUvs(atlas);
+                    ImGui.Image(atlas.Handle, new Vector2(ImGui.GetFrameHeight()), uv0, uv1);
+                    ImGui.SameLine();
+                }
+
+                var label = UiLocale.Native(badge.LabelKey);
+                var enabled = badge.IsEnabled(configuration);
+                if (UiNative.Checkbox(label, ref enabled))
+                {
+                    badge.SetEnabled(configuration, enabled);
+                    SaveConfiguration();
+                }
+                ImGui.SameLine();
+                DrawXAModHotkeyShortcut(badge.Key, label);
+            }
+            ImGui.Spacing();
+        }
+
         void DrawDalamudLogCleaner()
         {
             ImGui.TextUnformatted(UiLocale.Get("SDCB2003435386091"));
@@ -4392,6 +4421,15 @@ public partial class SlaveWindow
                 ImGui.TextDisabled(UiLocale.FormatKey("SF5A9578797C77B7D", lastForceAction));
         }
 
+        foreach (var badge in DalamudBadgeOverlay.Badges)
+            toonModDefinitions.Add((badge.Key, () => badge.IsEnabled(configuration), value => value, value => badge.SetEnabled(configuration, value)));
+        featureEntries.Add(new XAModCatalogueEntry(
+            ToonModsSection.UiMods,
+            UiLocale.Native("SB991A268D3CCC454"),
+            BuildToonModsSearchHaystack(UiLocale.Native("SB991A268D3CCC454"), UiLocale.Native("S5DF9ACDF780B2D97"),
+                string.Join(" ", DalamudBadgeOverlay.Badges.Select(badge => UiLocale.Native(badge.LabelKey))), ["badge", "title screen"]),
+            () => configuration.DalamudTestBadgeEnabled || configuration.DalamudFundraiser1BadgeEnabled,
+            DrawDalamudBadges));
         toonModDefinitions.Add(("dalamud-log-cleaner",
             () => configuration.DalamudLogCleanerAutomaticEnabled,
             plugin.SetDalamudLogCleanerAutomatic,

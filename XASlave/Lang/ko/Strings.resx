@@ -458,7 +458,7 @@
     <comment>Source: XASlave/Windows/Tasks/XagmanPanel.cs</comment>
   </data>
   <data name="S04475D8DC1B8F0A7" xml:space="preserve">
-    <value>지원되는 대기열 화면에 순번, 경과 시간 및 예상 시간을 표시합니다.</value>
+    <value>월드 이동 시에는 지금까지 기다린 시간과 예상 남은 시간도 표시합니다.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S0457A3A147CD64EA" xml:space="preserve">
@@ -8756,7 +8756,7 @@ LIFESTREAM에서 문까지 이동하도록 설정하고
     <comment>Source: XASlave/Services/ViewSingleItemPreview.cs</comment>
   </data>
   <data name="S4DDE4870AEE4F22C" xml:space="preserve">
-    <value>사용 가능한 경우 대기열 순번과 예상 시간을 표시합니다.</value>
+    <value>월드 이동 및 임무 찾기 대기열에서 내 순번을 표시합니다.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S4DE4C17233F3D3A7" xml:space="preserve">
@@ -14754,7 +14754,7 @@ LIFESTREAM에서 문까지 이동하도록 설정하고
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S825BF42D898C87C2" xml:space="preserve">
-    <value>`실제 대기 순번 표시`를 전환합니다.</value>
+    <value>월드 이동 대기열 표시를 켜거나 끕니다.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S8269058D9A02F0D0" xml:space="preserve">
@@ -18916,7 +18916,7 @@ dfunc GetGCRank/GetFlamesGCRank/GetAddersGCRank/GetMaelstromGCRank와 동일합�
     <comment>Source: XASlave/Windows/Panels/PluginOperationsPanel.cs; XASlave/Windows/SlaveWindow.cs; core-translation-english.json</comment>
   </data>
   <data name="SA67487F2DBAEAB93" xml:space="preserve">
-    <value>실제 대기 순번 표시</value>
+    <value>월드 이동 대기열</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SA6771B5E4B120506" xml:space="preserve">
@@ -24771,7 +24771,7 @@ NamePlate 준비 + PlayerAvailable + 시전 중 아님 + 전투 중 아님.</val
     <comment>Source: XASlave/Windows/SlaveWindow.Debug.cs</comment>
   </data>
   <data name="SDADC2844CE20395E" xml:space="preserve">
-    <value>대기열 표시에 순번과 예상 시간을 추가합니다.</value>
+    <value>월드 이동 및 임무 찾기 대기열에서 내 순번을 표시합니다.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SDADCF30D9C0B1F5C" xml:space="preserve">
@@ -30486,5 +30486,53 @@ xafunc의 DoNavFlySequenceXA 논리와 같습니다(Player.CanFly 확인).</valu
   </data>
   <data name="SD6E71305F0461061" xml:space="preserve">
     <value>다음 보급 방문까지 게임 안에서 대기 중입니다.</value>
+  </data>
+  <data name="S82E8C6DDC68951B0" xml:space="preserve">
+    <value>새 슬롯</value>
+  </data>
+  <data name="SA3C6DCDA40FB34A8" xml:space="preserve">
+    <value>남은 슬롯</value>
+  </data>
+  <data name="S9C1E28BBFC43E7DE" xml:space="preserve">
+    <value>필요한 길</value>
+  </data>
+  <data name="SAA0E972FF9AAD6ED" xml:space="preserve">
+    <value>필요 슬롯 {0}개 / 빈 슬롯 {1}개</value>
+  </data>
+  <data name="S379B77C8ADF6657F" xml:space="preserve">
+    <value>부족 가능</value>
+  </data>
+  <data name="SE1D7DE25EB138E5A" xml:space="preserve">
+    <value>측정하지 않은 묶음의 빈 공간은 계산에서 제외됩니다.</value>
+  </data>
+  <data name="SCCA0017470F5C1EB" xml:space="preserve">
+    <value>슬롯 잔여량 {0}. Tony를 더 추가하세요.</value>
+  </data>
+  <data name="S5DF890AA4BBADF4F" xml:space="preserve">
+    <value>갱신된 Tony 목록을 내보내고 시작 전에 FO 사용자가 가져오도록 하세요.</value>
+  </data>
+  <data name="S7D29633825186C70" xml:space="preserve">
+    <value>FO 사용자가 최신 Tony 목록을 가져와야 합니다.</value>
+  </data>
+  <data name="S9E20659593910F6C" xml:space="preserve">
+    <value>월드 이동 대기열</value>
+  </data>
+  <data name="SB991A268D3CCC454" xml:space="preserve">
+    <value>Dalamud 배지</value>
+  </data>
+  <data name="S215F67CE33117488" xml:space="preserve">
+    <value>테스트 배지</value>
+  </data>
+  <data name="S59B98DBD3E47495C" xml:space="preserve">
+    <value>제1회 모금 기부자</value>
+  </data>
+  <data name="S5DF9ACDF780B2D97" xml:space="preserve">
+    <value>내 타이틀 화면에 표시할 배지를 선택하세요.</value>
+  </data>
+  <data name="S0B1321847889713B" xml:space="preserve">
+    <value>배지 테스트에 참여하면 수여됩니다.</value>
+  </data>
+  <data name="SCC4E44202F40F01F" xml:space="preserve">
+    <value>첫 번째 패치 모금에 참여하면 수여됩니다.</value>
   </data>
 </root>

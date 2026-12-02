@@ -17,6 +17,9 @@ public partial class SlaveWindow
     // accidentally negotiate this owner-led collection contract.
     private const int XagmanOnhPairingRevision = 1;
     private const int XagmanOnhRegionalPairingRevision = 2;
+    private const int XagmanWalletLimit = 999_999_999;
+    private int? onhReservedSlots;
+    private int? onhReservedGilRoom;
     private string onhPairRequest = string.Empty;
     private string onhPairSession = string.Empty;
     private string onhPairPartnerCharacter = string.Empty;
@@ -30,12 +33,18 @@ public partial class SlaveWindow
     private readonly Dictionary<string, DateTime> onhDeferredTonys = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> onhClosedPairRequests = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTime> onhPairLastReplyUtc = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, (string Request, string Session, uint LocalEntity, uint PartnerEntity, string Slave, string Dropbox)>
+    private readonly Dictionary<string, (string Request, string Session, uint LocalEntity, uint PartnerEntity, string Slave, string Dropbox, string Operation)>
         onhCompletedPairReceipts = new(StringComparer.OrdinalIgnoreCase);
     private bool onhOwnerCompletionAcknowledged;
     private DateTime onhOwnerCompletionDeadlineUtc;
     private DateTime onhOwnerCompletionNextSendUtc;
+    private const int OnhReceiptWindowSeconds = 30;
     private DateTime onhLastTerminalOwnerUtc;
+    private string onhAwaitingReceiptSession = string.Empty;
+    private bool onhGilLimitPending;
+    private bool onhRotateAfterWalletReceipt;
+    private bool WaitingForOnhReceipt => onhAwaitingReceiptSession.Length > 0
+        && (DateTime.UtcNow - onhLastTerminalOwnerUtc).TotalSeconds < OnhReceiptWindowSeconds;
 
     private bool IsXagmanOnhPairReady => !onhCollectionHeld && !onhIncomingRefusalPending
         && onhPairReady && onhPairRequest.Length != 0
@@ -55,11 +64,18 @@ public partial class SlaveWindow
         onhPairPartnerEntityId = onhPairLocalEntityId = 0;
         onhPairCreatedUtc = onhPairExpiresUtc = onhPairNextSendUtc = DateTime.MinValue;
         onhPairConfirmed = onhPairReady = false;
+        onhReservedSlots = onhReservedGilRoom = onhReservedPay = null;
+        onhGilOnlySkip = false;
+        onhGilLimitPending = false;
+        onhReservationCapacity = string.Empty;
         onhOwnerCompletionAcknowledged = false;
         onhOwnerCompletionDeadlineUtc = onhOwnerCompletionNextSendUtc = DateTime.MinValue;
         // Deferral is temporary and is deliberately retained by exchange resets.
         // Otherwise the nearest busy Tony would immediately win discovery again.
         if (!newRun) return;
+        onhNoticeReceipt = default;
+        onhRotateAfterWalletReceipt = false;
+        onhAwaitingReceiptSession = string.Empty;
         onhDeferredTonys.Clear();
         onhClosedPairRequests.Clear();
         onhPairLastReplyUtc.Clear();
@@ -155,7 +171,7 @@ public partial class SlaveWindow
         var local = Plugin.ObjectTable.LocalPlayer;
         if (actor == null || local == null || local.EntityId == 0 || actor.EntityId == 0
             || !TryGetXagmanTradeVersions(out var slave, out var dropbox, out _)) return false;
-        if (onhPairLastReplyUtc.TryGetValue(recipient, out var last) && (DateTime.UtcNow - last).TotalSeconds < 1) return false;
+        if (operation is not ("mismatch" or "received") && onhPairLastReplyUtc.TryGetValue(recipient, out var last) && (DateTime.UtcNow - last).TotalSeconds < 1) return false;
         var revision = xagmanOnhRegionalMatching ? XagmanOnhRegionalPairingRevision : XagmanOnhPairingRevision;
         var text = FormattableString.Invariant($"/xa onh-pair {revision} {operation} {request} {session} {local.EntityId} {actor.EntityId} {slave} {dropbox}");
         if (xagmanOnhRegionalMatching)
@@ -163,6 +179,26 @@ public partial class SlaveWindow
             if (!IsXagmanOnhPartnerInActiveRegion(recipient)
                 || !TryGetXagmanOnhRegionalPairRoute(out var region, out var worldId)) return false;
             text += FormattableString.Invariant($" {region} {worldId}");
+        }
+        if (operation == "reserve")
+        {
+            if (onhReservationCapacity.Length == 0)
+            {
+                if (!TryGetXagmanLiveLocalMainInventoryFreeSlots(out var slots)
+                    || !XagmanTradeCapacityProtocol.IsCapacityValid(true, slots)
+                    || !TryGetXagmanLiveGil(out var gil) || gil is < 0 or > XagmanWalletLimit) return false;
+                onhReservationCapacity = FormattableString.Invariant($" slots.{slots} g.{XagmanWalletLimit - gil}");
+                onhReservedPay = SpendableOnhGil(gil);
+            }
+            text += onhReservationCapacity;
+            if (onhPairPlan != null)
+            {
+                var hash = OnhNeedSignature(onhPairPlan);
+                text += " plan." + hash;
+                if (request.EndsWith(hash, StringComparison.Ordinal) && onhPairPlan.Count > 0)
+                    text += " offer." + GetOnhSupplyOffer(onhPairPlan);
+            }
+            text += FormattableString.Invariant($" pay.{onhReservedPay}");
         }
         onhPairLastReplyUtc[recipient] = DateTime.UtcNow;
         return ChatHelper.TrySend($"/tell {GetXagmanOnhActorKey(actor)} {text}");
@@ -173,13 +209,14 @@ public partial class SlaveWindow
         if (!TryRequireXagmanOnhProviderIdentity(out _)) return;
         var actor = FindXagmanOnhPlayer(key);
         var local = Plugin.ObjectTable.LocalPlayer;
-        if (actor == null || local == null || onhRetiredTonys.Contains(key)) return;
+        if (actor == null || local == null || (onhRetiredTonys.Contains(key) && !CanUseRetiredOnhSupplier(key))) return;
         if (!TrySetXagmanDropboxAutoAcceptOrStop(false,
             global::XASlave.Localization.UiMessage.Authored("ONH collection negotiation"))) return;
         ResetXagmanOnhExchange();
         xagmanOnhEngagedPartner = xagmanActiveTradePartner = GetXagmanOnhActorKey(actor);
         onhPairPartnerCharacter = xagmanOnhEngagedPartner;
-        onhPairRequest = Guid.NewGuid().ToString("N");
+        // Retain the existing 32-hex request envelope for peers that need a version rejection.
+        onhPairRequest = (XagmanOnhGiveRemaining().Count == 0 ? "b" : "a") + Guid.NewGuid().ToString("N")[..15] + OnhNeedSignature(XagmanOnhReceiveRemaining());
         onhPairLocalEntityId = local.EntityId;
         onhPairPartnerEntityId = actor.EntityId;
         onhPairCreatedUtc = DateTime.UtcNow;
@@ -212,6 +249,18 @@ public partial class SlaveWindow
             if (!TryRequireXagmanOnhTradeVersions(out var failure))
             { RejectXagmanOnhTradeVersions(failure); return; }
             if (!ApproachXagmanOnhPartner(xagmanOnhEngagedPartner)) return;
+            if (onhReservedPay is { } available && onhGoals.FirstOrDefault(g => g.WireId == 1) is { } gilGoal)
+            {
+                var skipped = LimitOnhGilGoal(gilGoal, OnhOwnerHeld(1), available);
+                if (available == 0 && skipped
+                    && XagmanOnhGiveRemaining().Count == 0 && XagmanOnhReceiveRemaining().Count == 0)
+                {
+                    onhGilOnlySkip = true;
+                    onhPendingNeeds.Remove(xagmanActiveCharacter);
+                    BeginXagmanOnhCompletionConfirmation(owner: true);
+                    return;
+                }
+            }
             var steps = BuildXagmanOnhTransfer(XagmanOnhGiveRemaining(), false);
             if (TryStartXagmanOnhSubTask(steps))
             {
@@ -266,7 +315,15 @@ public partial class SlaveWindow
     private void BeginXagmanOnhCompletionConfirmation(bool owner)
     {
         onhOwnerCompletionAcknowledged = false;
-        onhOwnerCompletionDeadlineUtc = DateTime.UtcNow.AddSeconds(30);
+        if (owner && onhGilLimitPending)
+        {
+            var anotherReceiver = GetXagmanOnhPartnerRoster().Any(k => IsXagmanOnhPartnerInActiveRegion(k)
+                && !k.Equals(xagmanOnhEngagedPartner, StringComparison.OrdinalIgnoreCase)
+                && !onhRetiredTonys.Contains(k) && !HasOnhAttemptedSupplier(xagmanActiveCharacter, k));
+            onhGoodbye = anotherReceiver ? "gil-limit" : "gil-limit-last";
+        }
+        else if (owner) onhGoodbye = OnhVisitOutcome();
+        onhOwnerCompletionDeadlineUtc = DateTime.UtcNow.AddSeconds(OnhReceiptWindowSeconds);
         onhOwnerCompletionNextSendUtc = DateTime.MinValue;
         var phase = owner ? XagmanOnhPhase.FoConfirmCompletion : XagmanOnhPhase.TonyAwaitOwnerCompletion;
         xagmanStatus = XagmanStatus.Queued;
@@ -278,7 +335,18 @@ public partial class SlaveWindow
     {
         if (xagmanOnhPhase == XagmanOnhPhase.FoConfirmCompletion && onhOwnerCompletionAcknowledged)
         {
-            AdvanceXagmanOnhCharacter(false);
+            if (onhGilLimitPending)
+            {
+                onhFullSuppliers.Add(xagmanOnhEngagedPartner);
+                onhCollectionPartnerUnavailable = true;
+                onhCollectionSettlementConfirmed = true;
+                var exhausted = onhGoodbye == "gil-limit-last";
+                TryRetireXagmanOnhCollectionPartner();
+                if (exhausted && !onhCollectionHeld) AdvanceXagmanOnhCharacter(false, incomplete: true);
+                return;
+            }
+            if (onhPendingNeeds.ContainsKey(xagmanActiveCharacter)) FinishOnhPartialOwnerVisit();
+            else AdvanceXagmanOnhCharacter(false);
             return;
         }
         if (DateTime.UtcNow >= onhOwnerCompletionDeadlineUtc)
@@ -290,7 +358,7 @@ public partial class SlaveWindow
         }
         if (xagmanOnhPhase != XagmanOnhPhase.FoConfirmCompletion || DateTime.UtcNow < onhOwnerCompletionNextSendUtc) return;
         onhOwnerCompletionNextSendUtc = DateTime.UtcNow.AddSeconds(2);
-        SendXagmanOnhPairingTell("complete", onhPairRequest, onhPairSession, xagmanOnhEngagedPartner);
+        SendXagmanOnhPairingTell(onhGoodbye, onhPairRequest, onhPairSession, xagmanOnhEngagedPartner);
     }
 
     private bool TryReceiveXagmanOnhPairingTell(PlayerPayload sender, string text)
@@ -303,8 +371,38 @@ public partial class SlaveWindow
             return true;
         }
         var expectedRevision = xagmanOnhRegionalMatching ? XagmanOnhRegionalPairingRevision : XagmanOnhPairingRevision;
+        if (!string.IsNullOrEmpty(onhVersionFailure)) return true;
+        var baseLength = xagmanOnhRegionalMatching ? 12 : 10;
+        string planSignature = string.Empty;
+        string offer = string.Empty;
+        var payloadLength = parts.Length;
+        int? pay = null;
+        if (payloadLength >= baseLength + 3 && parts[3] == "reserve" && parts[payloadLength - 1].StartsWith("pay.", StringComparison.Ordinal))
+        {
+            if (!int.TryParse(parts[payloadLength - 1].Substring(4), NumberStyles.None, CultureInfo.InvariantCulture, out var parsedPay)
+                || parsedPay is < 0 or > XagmanWalletLimit) return true;
+            pay = parsedPay;
+            payloadLength--;
+        }
+        if (payloadLength == baseLength + 4 && parts[3] == "reserve" && parts[payloadLength - 1].StartsWith("offer.", StringComparison.Ordinal))
+        {
+            offer = parts[payloadLength - 1].Substring(6);
+            payloadLength--;
+        }
+        if (payloadLength == baseLength + 3 && parts[3] == "reserve" && parts[payloadLength - 1].StartsWith("plan.", StringComparison.Ordinal))
+        {
+            planSignature = parts[payloadLength - 1].Substring(5);
+            if (planSignature.Length != 16 || !planSignature.All(Uri.IsHexDigit)) return true;
+            payloadLength--;
+        }
+        var compactCapacity = payloadLength == baseLength + 2 && parts[3] == "reserve"
+            && parts[baseLength].StartsWith("slots.", StringComparison.Ordinal)
+            && parts[baseLength + 1].StartsWith("g.", StringComparison.Ordinal);
+        var legacyCapacity = payloadLength == baseLength + 4 && parts[3] == "reserve"
+            && parts[baseLength] == "free-slots" && parts[baseLength + 2] == "gil-room";
+        var hasCapacity = compactCapacity || legacyCapacity;
         if (onhCollectionHeld || onhIncomingRefusalPending || !TryRequireXagmanOnhProviderIdentity(out _)
-            || parts.Length != (xagmanOnhRegionalMatching ? 12 : 10)
+            || (payloadLength != baseLength && !hasCapacity)
             || parts[2] != expectedRevision.ToString(CultureInfo.InvariantCulture)
             || !XagmanTradeCapacityProtocol.IsRequestIdValid(parts[4])
             || !uint.TryParse(parts[6], NumberStyles.None, CultureInfo.InvariantCulture, out var senderEntity)
@@ -330,15 +428,20 @@ public partial class SlaveWindow
 
         // A lost final reply may be retried after this Tony has released the exchange.
         // Only the exact completed request, actors, route and versions may replay its receipt.
-        if (xagmanOnhRegionalMatching && operation == "complete" && xagmanActiveRole == XagmanRole.Tony
+        if ((operation is "complete" or "partial" or "later" or "short" or "gil-skip" or "gil-limit" or "gil-limit-last" or "received") && xagmanActiveRole == XagmanRole.Tony
             && onhCompletedPairReceipts.TryGetValue(key, out var receipt)
-            && receipt.Request == request && receipt.Session == session
+            && (receipt.Operation == operation || operation == "received") && receipt.Request == request && receipt.Session == session
             && receipt.LocalEntity == receiverEntity && receipt.PartnerEntity == senderEntity
             && receipt.Slave == slave && receipt.Dropbox == dropbox
             && TryGetXagmanTradeVersions(out var currentSlave, out var currentDropbox, out _)
             && currentSlave == receipt.Slave && currentDropbox == receipt.Dropbox)
         {
-            SendXagmanOnhPairingTell("complete-ack", request, session, key);
+            if (operation == "received")
+            {
+                if (onhAwaitingReceiptSession == session) onhAwaitingReceiptSession = string.Empty;
+                return true;
+            }
+            SendXagmanOnhPairingTell(operation + "-ack", request, session, key);
             return true;
         }
 
@@ -353,14 +456,19 @@ public partial class SlaveWindow
                 return true;
             }
             if (onhClosedPairRequests.TryGetValue(key, out var closed) && closed == request) return true;
-            if (xagmanOnhPhase != XagmanOnhPhase.TonySearch || xagmanOnhEngagedPartner.Length != 0
+            if (WaitingForOnhReceipt || onhRotateAfterWalletReceipt || xagmanOnhPhase != XagmanOnhPhase.TonySearch || xagmanOnhEngagedPartner.Length != 0
                 || plugin.TaskRunner.IsRunning || OnhTradeOpen || !plugin.IpcClient.DropboxTryGetBusy(out var busy) || busy
-                || xagmanOnhCompletedPartners.Contains(key) || GetXagmanOwnGil() < OnhGilFloor + 3)
+                || xagmanOnhCompletedPartners.Contains(key) || onhFailedOwners.Contains(key))
             { SendXagmanOnhPairingTell("busy", request, "-", key); return true; }
             if (!TryGetXagmanTradeVersions(out var localSlave, out var localDropbox, out var failure))
             { RejectXagmanOnhTradeVersions(failure); return true; }
-            if (!TryMatchXagmanTradeVersions(localSlave, localDropbox, slave, dropbox, out _))
-            { SendXagmanOnhPairingTell("mismatch", request, "-", key); return true; }
+            if (!TryMatchXagmanTradeVersions(localSlave, localDropbox, slave, dropbox, out failure))
+            {
+                if (!SendXagmanOnhPairingTell("mismatch", request, "-", key))
+                    plugin.TaskRunner.AddLog($"Xagman ONH: could not send the version mismatch tell to {key}.");
+                StopXagmanOnhForVersionMismatch(failure);
+                return true;
+            }
             if (!TrySetXagmanDropboxAutoAcceptOrStop(false,
                 global::XASlave.Localization.UiMessage.Authored("ONH collection negotiation"))) return true;
             ResetXagmanOnhExchange();
@@ -370,6 +478,9 @@ public partial class SlaveWindow
             onhPairSession = onhSession = Guid.NewGuid().ToString("N");
             onhPairLocalEntityId = receiverEntity;
             onhPairPartnerEntityId = senderEntity;
+            onhPairPlan = GetOnhCachedNeeds(key);
+            if (onhPairPlan != null && request.EndsWith(OnhNeedSignature(onhPairPlan), StringComparison.Ordinal))
+                plugin.TaskRunner.AddLog($"Xagman ONH: {key} confirmed the cached supply request.");
             onhPairCreatedUtc = DateTime.UtcNow;
             onhPairExpiresUtc = onhPairCreatedUtc.AddSeconds(20);
             onhPairNextSendUtc = DateTime.MinValue;
@@ -384,26 +495,46 @@ public partial class SlaveWindow
 
         if (request != onhPairRequest || !key.Equals(xagmanOnhEngagedPartner, StringComparison.OrdinalIgnoreCase)
             || senderEntity != onhPairPartnerEntityId || receiverEntity != onhPairLocalEntityId) return true;
-        if (xagmanOnhRegionalMatching && session == onhPairSession)
+        if (session == onhPairSession)
         {
-            if (operation == "complete" && xagmanActiveRole == XagmanRole.Tony
-                && xagmanOnhPhase == XagmanOnhPhase.TonyAwaitOwnerCompletion)
+            var gilLimit = (operation is "gil-limit" or "gil-limit-last") && IsXagmanOnhPairReady
+                && xagmanOnhPhase == XagmanOnhPhase.TonyReceiving && !OnhTradeOpen
+                && plugin.IpcClient.DropboxTryGetBusy(out var receivingBusy) && !receivingBusy;
+            if ((gilLimit || (operation is "complete" or "partial" or "later" or "short" or "gil-skip")) && xagmanActiveRole == XagmanRole.Tony
+                && (gilLimit || (operation == "gil-skip" ? xagmanOnhPhase == XagmanOnhPhase.TonyReceiving && onhPairReady
+                    && onhReservedPay == 0 && !OnhTradeOpen && onhRequestCount < 0
+                    : xagmanOnhPhase == XagmanOnhPhase.TonyAwaitOwnerCompletion)))
             {
-                if (DateTime.UtcNow >= onhOwnerCompletionDeadlineUtc) return true;
+                if (!gilLimit && operation != "gil-skip" && DateTime.UtcNow >= onhOwnerCompletionDeadlineUtc) return true;
                 if (!TryAcceptXagmanOnhPeerVersions(session, slave, dropbox, sender, false, out var failure))
                 { RejectXagmanOnhTradeVersions(failure); return true; }
-                if (!SendXagmanOnhPairingTell("complete-ack", request, session, key)) return true;
+                if (!SendXagmanOnhPairingTell(operation + "-ack", request, session, key)) return true;
                 onhCompletedPairReceipts[key] = (Request: request, Session: session, LocalEntity: receiverEntity,
-                    PartnerEntity: senderEntity, Slave: slave, Dropbox: dropbox);
-                FinishXagmanOnhTonyEngagement();
+                    PartnerEntity: senderEntity, Slave: slave, Dropbox: dropbox, Operation: operation);
+                onhLastTerminalOwnerUtc = DateTime.UtcNow;
+                onhAwaitingReceiptSession = session;
+                if (operation == "gil-limit" && HasXagmanOnhNextTonyInRegion()) onhRotateAfterWalletReceipt = true;
+                if (operation is "complete" or "gil-skip") onhPendingNeeds.Remove(key);
+                else RememberOnhPartialPartner(key, operation is "partial" or "short");
+                if (operation == "gil-skip")
+                    plugin.TaskRunner.AddLog($"Xagman ONH: {key} skipped its gil request because this Tony has no spendable gil. Owner visit finished.");
+                if (operation is "short" or "gil-limit-last")
+                {
+                    onhFailedOwners.Add(key);
+                    plugin.TaskRunner.AddLog(operation == "gil-limit-last"
+                        ? $"Xagman ONH: {key} has outstanding collection and no remaining receiver."
+                        : $"Xagman ONH: {key} exhausted its suppliers with outstanding needs.");
+                }
+                FinishXagmanOnhTonyEngagement(operation is "complete" or "gil-skip");
                 return true;
             }
-            if (operation == "complete-ack" && xagmanActiveRole == XagmanRole.FranchiseOwner
-                && xagmanOnhPhase == XagmanOnhPhase.FoConfirmCompletion)
+            if (xagmanActiveRole == XagmanRole.FranchiseOwner && xagmanOnhPhase == XagmanOnhPhase.FoConfirmCompletion
+                && operation == onhGoodbye + "-ack")
             {
                 if (DateTime.UtcNow >= onhOwnerCompletionDeadlineUtc) return true;
                 if (!TryAcceptXagmanOnhPeerVersions(session, slave, dropbox, sender, false, out var failure))
                 { RejectXagmanOnhTradeVersions(failure); return true; }
+                SendXagmanOnhPairingTell("received", request, session, key);
                 onhOwnerCompletionAcknowledged = true;
                 return true;
             }
@@ -429,17 +560,37 @@ public partial class SlaveWindow
             if (operation == "busy") { DeferXagmanOnhTony(); return true; }
             if (operation == "mismatch")
             {
-                if (!TryGetXagmanTradeVersions(out var localSlave, out var localDropbox, out var failure)
-                    || !TryMatchXagmanTradeVersions(slave, dropbox, localSlave, localDropbox, out failure))
+                if (!TryGetXagmanTradeVersions(out var localSlave, out var localDropbox, out var failure))
                     RejectXagmanOnhTradeVersions(failure);
+                else if (!TryMatchXagmanTradeVersions(slave, dropbox, localSlave, localDropbox, out failure))
+                    StopXagmanOnhForVersionMismatch(failure);
                 return true;
             }
             if (operation == "reserve")
             {
                 if (onhPairSession.Length != 0 && onhPairSession != session) return true;
+                int slots = 0, gilRoom = 0;
+                if (hasCapacity)
+                {
+                    var slotText = compactCapacity ? parts[baseLength].Substring("slots.".Length) : parts[baseLength + 1];
+                    var gilText = compactCapacity ? parts[baseLength + 1].Substring("g.".Length) : parts[baseLength + 3];
+                    if (!int.TryParse(slotText, NumberStyles.None, CultureInfo.InvariantCulture, out slots)
+                        || !XagmanTradeCapacityProtocol.IsCapacityValid(true, slots)
+                        || !int.TryParse(gilText, NumberStyles.None, CultureInfo.InvariantCulture, out gilRoom)
+                        || gilRoom is < 0 or > XagmanWalletLimit) return true;
+                }
                 if (!TryAcceptXagmanOnhPeerVersions(session, slave, dropbox, sender,
                     initialTonyOffer: onhPairSession.Length == 0, out var failure))
                 { RejectXagmanOnhTradeVersions(failure); return true; }
+                if (hasCapacity && onhPairSession.Length == 0)
+                {
+                    onhConfirmedPlan = planSignature;
+                    if (offer.Length > 0) plugin.TaskRunner.AddLog($"Xagman ONH: {key} supply offer for the confirmed owner request: {offer}.");
+                    onhReservedPay = pay;
+                    onhReservedSlots = slots;
+                    onhReservedGilRoom = gilRoom;
+                    plugin.TaskRunner.AddLog($"Xagman ONH: {key} can receive up to {slots} inventory stacks and {gilRoom:N0} gil.");
+                }
                 onhPairSession = onhSession = session;
                 onhPairNextSendUtc = DateTime.MinValue;
                 xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage,

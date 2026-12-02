@@ -18,6 +18,8 @@ internal sealed unsafe class InspectOutfitNativeBinding
     internal const string ClientStructs15037Sha256 = "A47750CE4BE1910C8783231F398559BCCE43E4A6AE8D255351B3BBA8247D6F9D";
     internal const string ClientStructs15038Sha256 = "98795452ED0636E3613850176310AEF1E4E8B85AE47A3E722FF2C325CF2801D2";
     internal const string ClientStructs15039Sha256 = "F5A2C68CCECD3E199BDA572050E98902B2E7594066C95DC7826C2D4297CD0564";
+    private const string November25GameSha256 = "7CD1FED8AC63EEF70C9E1B0F112527D05CEAE39A5DAD747FE1112C98A44E9BE6";
+    private const string November25ClientStructsSha256 = "2AAF96E82FB0E68F51CEDDB6A8EFC09C5F0F69B68E3CE647DE1B95ACBDFDE6D4";
     private const string NovemberGameSha256 = "CEB4260B2574476ACF72E7B6105D0A4F8D1BD78B4E7CAB5D8115C453F2F39339";
     private const string NovemberClientStructsSha256 = "2D268F54FB6C75B511C349BA49B00E8D197C09FF64FF380ACABDCAE42A1F7D9B";
     private const string NovemberStableClientStructsSha256 = "28488F18AD05FDCD12373A83756EAB275C291B09C6AF061EF7F846AA06A36E29";
@@ -31,17 +33,20 @@ internal sealed unsafe class InspectOutfitNativeBinding
         var module = Plugin.SigScanner.Module;
         var bytes = File.ReadAllBytes(module.FileName);
         var gameHash = Convert.ToHexString(SHA256.HashData(bytes));
-        var november = gameHash == NovemberGameSha256 && sdkHash is (NovemberClientStructsSha256 or NovemberStableClientStructsSha256);
+        var november = gameHash == NovemberGameSha256 && sdkHash is (NovemberClientStructsSha256 or NovemberStableClientStructsSha256)
+            || gameHash == November25GameSha256 && sdkHash == November25ClientStructsSha256;
         if (!november)
         {
             RequireSupportedClientStructs(sdkHash);
             if (gameHash != NearbyZoneNativeBinding.SupportedSha256)
                 throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S61C6777880B2BA9C"), originalMessageText => new InvalidOperationException(originalMessageText));
         }
-        tryOnRva = november ? 0xC7C3E0 : 0xC7C580;
-        uiStateRva = november ? 0x2AE0F10 : 0x2AE3F90;
-        clearPreviewRva = november ? 0xC7C010 : 0xC7C1B0;
-        facewearRva = november ? 0xC7BE80 : 0xC7C020;
+        (tryOnRva, uiStateRva, clearPreviewRva, facewearRva) = gameHash switch
+        {
+            November25GameSha256 => (0xC7D360, 0x2AE3200, 0xC7CF90, 0xC7CE00),
+            NovemberGameSha256 => (0xC7C3E0, 0x2AE0F10, 0xC7C010, 0xC7BE80),
+            _ => (0xC7C580, 0x2AE3F90, 0xC7C1B0, 0xC7C020),
+        };
         using var stream = new MemoryStream(bytes, false);
         using var pe = new PEReader(stream);
         moduleBase = module.BaseAddress;

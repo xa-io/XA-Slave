@@ -96,6 +96,31 @@ public sealed class XagmanItemEntry
 }
 
 [Serializable]
+public sealed class XagmanOnhTonyBalance
+{
+    public string Character { get; set; } = string.Empty;
+    public int Slots { get; set; } = -1;
+    public int Gil { get; set; } = -1;
+    public int Pay { get; set; } = -1;
+    public int? MinimumGil { get; set; }
+    public bool AllBagItemsMeasured { get; set; }
+    public Dictionary<uint, int>? PartialStackRoom { get; set; }
+    public DateTime ObservedUtc { get; set; }
+}
+
+[Serializable]
+public sealed class XagmanOnhOwnerPlan
+{
+    public string Character { get; set; } = string.Empty;
+    public DateTime ObservedUtc { get; set; }
+    public List<XagmanItemEntry> Rules { get; set; } = new();
+    // Wire item IDs preserve the HQ distinction. Missing means unknown.
+    public Dictionary<uint, int> Holdings { get; set; } = new();
+    public bool UnknownApplicability { get; set; }
+    public bool CollectionFirst { get; set; }
+}
+
+[Serializable]
 public sealed class XagmanNamedItemList
 {
     public string Name { get; set; } = string.Empty;

@@ -94,6 +94,7 @@ internal sealed class ViewSingleItemService : IDisposable
                 preview = new ViewSingleItemPreview();
                 preview.Validate();
                 world = new InspectOutfitWorld(preview.Validate, () => frame);
+                log.Information("[View Item] Isolated renderer initialized for game {GameBuild}.", preview.Contract.GameBuild);
             }
             catch (Exception error)
             {

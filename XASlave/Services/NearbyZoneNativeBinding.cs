@@ -265,15 +265,39 @@ internal sealed unsafe class NearbyZoneNativeBinding
 
     private static void RequireAccess(nint address, int length, bool writable)
     {
+        nuint regionStart = 0, regionEnd = 0;
+        RequireAccess(address, length, writable, ref regionStart, ref regionEnd);
+    }
+
+    // Reuse a checked VirtualQuery region only within one synchronous module
+    // proof scan. Standalone checks and later scans query memory afresh.
+    internal ref struct ReadableRegionCursor
+    {
+        private nuint regionStart, regionEnd;
+
+        internal void RequireReadable(nint address, int length)
+            => RequireAccess(address, length, false, ref regionStart, ref regionEnd);
+    }
+
+    private static void RequireAccess(nint address, int length, bool writable, ref nuint regionStart, ref nuint regionEnd)
+    {
         if (address == 0 || length <= 0) throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S50C3DDDFB203049D"), originalMessageText => new InvalidOperationException(originalMessageText));
         var end = checked((nuint)address + (nuint)length);
         for (var cursor = (nuint)address; cursor < end;)
         {
+            if (cursor >= regionStart && cursor < regionEnd)
+            {
+                cursor = regionEnd;
+                continue;
+            }
             if (VirtualQuery((nint)cursor, out var page, (nuint)Marshal.SizeOf<MemoryInfo>()) == 0 || page.State != 0x1000
                 || (page.Protect & 0x101) != 0 || (page.Protect & (writable ? 0xCCu : 0xEEu)) == 0) throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S3471A8CE7673E0A2"), originalMessageText => new InvalidOperationException(originalMessageText));
-            var next = checked((nuint)page.BaseAddress + page.RegionSize);
-            if (next <= cursor) throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S20324B22E53BB653"), originalMessageText => new InvalidOperationException(originalMessageText));
-            cursor = next;
+            var start = (nuint)page.BaseAddress;
+            var next = checked(start + page.RegionSize);
+            if (start > cursor || next <= cursor) throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S20324B22E53BB653"), originalMessageText => new InvalidOperationException(originalMessageText));
+            regionStart = start;
+            regionEnd = next;
+            cursor = regionEnd;
         }
     }
 

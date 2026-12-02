@@ -38,6 +38,8 @@ public partial class SlaveWindow
         internal bool LegacyFailure;
         internal int NoProgress;
         internal int OfferLimit = 5;
+        internal int? RemainingReceiverSlots;
+        internal XagmanCapacityRequest? LastOnhCapacityQuery;
     }
 
     private XagmanTradeBatchRun? xagmanTradeBatch;
@@ -64,6 +66,8 @@ public partial class SlaveWindow
 
     private void CancelXagmanTradeBatch()
     {
+        if (xagmanTradeBatch?.LastOnhCapacityQuery is { } queried)
+            xagmanCapacityRequest = queried;
         xagmanTradeBatch = null;
         ResetXagmanTradeCapacityExchange();
     }
@@ -137,6 +141,13 @@ public partial class SlaveWindow
             SlaveVersion = slaveVersion, DropboxVersion = dropboxVersion,
         };
         GetXagmanBoundedTradeFailureKind(out run.LastCapacityError);
+        if (IsXagmanOnhCollectionTransfer && IsXagmanOnhPairReady)
+        {
+            run.RemainingReceiverSlots = onhReservedSlots;
+            onhReservedSlots = null;
+        }
+        else if (run.OutsideNetwork && IsXagmanOnhPairReady && xagmanOnhPhase == XagmanOnhPhase.TonySupplying)
+            run.RemainingReceiverSlots = 0;
         // Checkpoint before replacing the provider selection. The rest stays in Xagman's
         // existing live-inventory goals even if cancellation later abandons this runner.
         if (!TryValidateXagmanBatchVersions(run, out failure)
@@ -243,6 +254,10 @@ public partial class SlaveWindow
                     return FailXagmanTradeBatch(failure, out failure);
                 if (!plugin.IpcClient.DropboxBeginTrading())
                     return FailXagmanTradeBatch("Dropbox rejected the bounded trade start.", out failure);
+                // A stack merge may use fewer slots. Charge the full offer and refresh only
+                // when that conservative budget is exhausted or the game reports a failure.
+                if (run.RemainingReceiverSlots.HasValue)
+                    run.RemainingReceiverSlots = slots - plan.BagSlots;
                 run.Trading = true;
                 run.StartedAt = now;
                 run.QuietSince = DateTime.MinValue;
@@ -267,6 +282,7 @@ public partial class SlaveWindow
                 }
             }
             var capacityError = IsXagmanInventoryCapacityFailure(text);
+            if (capacityError && run.RemainingReceiverSlots.HasValue) run.RemainingReceiverSlots = 0;
             if (kind == XagmanTradeFailureKind.None) run.LastCapacityError = string.Empty;
             if (!run.Stopping && kind != XagmanTradeFailureKind.None
                 && text != run.LastCapacityError)

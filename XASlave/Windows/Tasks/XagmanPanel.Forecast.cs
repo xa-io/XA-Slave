@@ -1703,7 +1703,7 @@ public partial class SlaveWindow
     }
 
     private unsafe XagmanForecastInventorySnapshot BuildXagmanLiveForecastInventorySnapshot(
-        IReadOnlyCollection<XagmanForecastItemDefinition> definitions)
+        IReadOnlyCollection<XagmanForecastItemDefinition> definitions, bool includeAllBagItems = false)
     {
         var snapshot = new XagmanForecastInventorySnapshot();
         try
@@ -1736,7 +1736,7 @@ public partial class SlaveWindow
                         continue;
                     var itemId = slot->GetBaseItemId();
                     var key = new XagmanForecastItemKey(itemId, slot->IsHighQuality());
-                    if (!requestedKeys.Contains(key))
+                    if (!includeAllBagItems && !requestedKeys.Contains(key))
                         continue;
                     if (!itemSheet.TryGetRow(itemId, out var itemRow) || itemRow.IsUntradable)
                         continue;

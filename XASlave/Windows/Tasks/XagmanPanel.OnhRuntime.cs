@@ -117,7 +117,7 @@ public partial class SlaveWindow
         => !string.IsNullOrWhiteSpace(cfg.XagmanTargetWorld) && !string.IsNullOrWhiteSpace(cfg.XagmanTargetAetheryte);
 
     private IReadOnlyList<string> GetXagmanOnhPartnerRoster()
-        => xagmanOnhRegionalMatching ? xagmanOnhPartnerRoster
+        => xagmanOnhRegionalMatching || xagmanOnhPartnerRoster.Count > 0 ? xagmanOnhPartnerRoster
             : xagmanActiveRole == XagmanRole.Tony
                 ? plugin.Configuration.XagmanOnhFriendFoCharacters : plugin.Configuration.XagmanOnhFriendTonyCharacters;
 
@@ -127,13 +127,13 @@ public partial class SlaveWindow
                 && GetXagmanRegionOfChar(key).Equals(GetXagmanRegionOfChar(xagmanActiveCharacter), StringComparison.OrdinalIgnoreCase));
 
     private bool HasXagmanOnhNextTonyInRegion()
-        => xagmanOnhIndex + 1 < xagmanOnhRunList.Count
-            && (!xagmanOnhRegionalMatching || IsXagmanOnhPartnerInActiveRegion(xagmanOnhRunList[xagmanOnhIndex + 1]));
+        => xagmanOnhRunList.Any(k => !k.Equals(xagmanActiveCharacter, StringComparison.OrdinalIgnoreCase)
+            && !onhExhaustedCollectors.Contains(k) && IsXagmanOnhPartnerInActiveRegion(k));
 
     private bool IsXagmanOnhRegionComplete()
-        => xagmanOnhRegionalMatching
+        => GetXagmanOnhPartnerRoster().Count > 0
             && GetXagmanOnhPartnerRoster().Where(IsXagmanOnhPartnerInActiveRegion)
-                .All(xagmanOnhCompletedPartners.Contains);
+                .All(key => xagmanOnhCompletedPartners.Contains(key) || onhFailedOwners.Contains(key));
 
     private void HoldXagmanOnhRegionalWork(global::XASlave.Localization.UiMessage reason)
     {
@@ -171,8 +171,17 @@ public partial class SlaveWindow
         }
         var partnerRoster = NormalizeXagmanOnhCharacterNames(
             cfg.XagmanRole == XagmanRole.Tony ? cfg.XagmanOnhFriendFoCharacters : cfg.XagmanOnhFriendTonyCharacters);
+        if (!cfg.XagmanServerMatchingEnabled)
+            partnerRoster.RemoveAll(key => !IsXagmanOnhFullKey(key) || string.IsNullOrWhiteSpace(GetXagmanRegionOfChar(key)));
+        if (partnerRoster.Count == 0)
+        {
+            SetXagmanOnhUiStatus(cfg.XagmanRole == XagmanRole.Tony
+                ? global::XASlave.Localization.UiMessage.Key("S44BCBBEC41C64412")
+                : global::XASlave.Localization.UiMessage.Key("S2143DED8F5414829"));
+            return;
+        }
         if (cfg.XagmanServerMatchingEnabled
-            && (partnerRoster.Count == 0 || partnerRoster.Any(key => !IsXagmanOnhFullKey(key) || string.IsNullOrWhiteSpace(GetXagmanRegionOfChar(key)))))
+            && partnerRoster.Any(key => !IsXagmanOnhFullKey(key) || string.IsNullOrWhiteSpace(GetXagmanRegionOfChar(key))))
         {
             SetXagmanOnhUiStatus(global::XASlave.Localization.UiMessage.Authored("ONH regional matching requires valid imported character names and home worlds."));
             return;
@@ -211,12 +220,6 @@ public partial class SlaveWindow
             ClearXagmanOwnerPolicyRunCapabilities();
         }
 
-        // Both sides need the partner roster: a Tony looks for FOs by name, an FO looks for Tonys.
-        if (cfg.XagmanRole == XagmanRole.FranchiseOwner && cfg.XagmanOnhFriendTonyCharacters.Count == 0)
-            SetXagmanOnhUiStatus(global::XASlave.Localization.UiMessage.Key("S2143DED8F5414829"));
-        if (cfg.XagmanRole == XagmanRole.Tony && cfg.XagmanOnhFriendFoCharacters.Count == 0)
-            SetXagmanOnhUiStatus(global::XASlave.Localization.UiMessage.Key("S44BCBBEC41C64412"));
-
         // ONH never uses the peer network. Make sure it is disconnected.
         if (plugin.XagmanPeers != null && !plugin.XagmanPeers.IsDisposed && plugin.XagmanPeers.IsStarted)
             plugin.SetXagmanPeerConnectionsEnabled(false);
@@ -237,16 +240,37 @@ public partial class SlaveWindow
         AutoOpenTaskLogIfVerbose(ref xagmanShowLog);
 
         ResetXagmanOnhState();
+        onhFinishedPartners.Clear();
+        onhShortPartners.Clear();
+        onhLastRole = cfg.XagmanRole;
+        onhLocalFinished.Clear();
+        onhPendingNeeds.Clear();
+        onhSkippedGil.Clear();
         xagmanOnhRegionalMatching = cfg.XagmanServerMatchingEnabled;
         if (xagmanOnhRegionalMatching)
         {
             runList = NormalizeXagmanOnhCharacterNames(runList)
                 .OrderBy(key => Array.IndexOf(WorldData.RegionOrder, GetXagmanRegionOfChar(key)))
                 .ToList();
-            xagmanOnhPartnerRoster.AddRange(partnerRoster);
         }
+        onhRunPlans = (cfg.XagmanRole == XagmanRole.FranchiseOwner ? cfg.XagmanOnhExportedOwnerPlans : cfg.XagmanOnhOwnerPlans)
+            .Where(IsValidOnhOwnerPlan).ToList();
+        xagmanOnhPartnerRoster.AddRange(partnerRoster);
         xagmanOnhRunList.AddRange(runList);
         xagmanOnhIndex = 0;
+        if (cfg.XagmanRole == XagmanRole.Tony)
+        {
+            RefreshOnhSupplyForecast();
+            var firstOwner = partnerRoster.FirstOrDefault(owner => !xagmanOnhRegionalMatching
+                || GetXagmanRegionOfChar(owner) == GetXagmanRegionOfChar(runList[0]));
+            var firstVisit = onhForecastRows.FirstOrDefault(row => row.Owner == firstOwner && row.Partner.Length > 0);
+            var index = firstVisit.Partner == null ? -1 : xagmanOnhRunList.IndexOf(firstVisit.Partner);
+            if (index >= 0)
+            {
+                xagmanOnhIndex = index;
+                if (index != 0 && firstVisit.StatusKey != "S08A0C33F913A1237") onhResumeCollector = runList[0];
+            }
+        }
 
         var wasRunningBeforeTradeSafetyStart = xagmanRunning;
         if (!TryBeginXagmanTradeSafetySession(global::XASlave.Localization.UiMessage.Key("S007648E8D7B842AA")))
@@ -312,6 +336,9 @@ public partial class SlaveWindow
     // Cleared on stop (called from StopXagmanTask) and at the start of a run.
     private void ResetXagmanOnhState()
     {
+        onhFinishedPartners.UnionWith(xagmanOnhCompletedPartners);
+        onhFinishedPartners.UnionWith(onhRetiredTonys);
+        onhShortPartners.UnionWith(onhFailedOwners);
         UnhookXagmanOnhChat();
         plugin.AutoRefuseTrade.SetOnhTradeAdmission(null);
         ResetXagmanOnhProtocol();
@@ -320,6 +347,7 @@ public partial class SlaveWindow
         xagmanOnhIndex = -1;
         xagmanOnhRegionalMatching = false;
         xagmanOnhPartnerRoster.Clear();
+        onhRunPlans = null;
         xagmanOnhSubTaskFailed = false;
         xagmanOnhSubTaskCompleted = false;
         xagmanOnhEngagedPartner = string.Empty;
@@ -651,10 +679,17 @@ public partial class SlaveWindow
             return;
         }
 
-        if (GetXagmanOwnGil() < 2)
+        if (ResolveXagmanItemsForOwner(plugin.Configuration.XagmanItems, xagmanActiveCharacter, out var unknown)
+            .Any(item => item.SelectorKind != XagmanItemSelectorKind.ExactItem) || unknown)
         {
-            plugin.TaskRunner.AddLog("Xagman ONH: owner needs at least 2 gil for the full-inventory failure signal; recording failure and returning home.");
-            AdvanceXagmanOnhCharacter(true);
+            var reason = unknown ? global::XASlave.Localization.UiMessage.Key("SB764CDC0EAB71374")
+                : global::XASlave.Localization.UiMessage.Key("S3168A58264B0E7E8");
+            HoldXagmanOnhRegionalWork(reason);
+            return;
+        }
+        if (SnapshotXagmanOnhInventory() == null)
+        {
+            HoldXagmanOnhRegionalWork(global::XASlave.Localization.UiMessage.Key("SB764CDC0EAB71374"));
             return;
         }
         InitializeXagmanOnhOwnerGoals();
@@ -680,9 +715,10 @@ public partial class SlaveWindow
         foreach (var key in roster)
         {
             var name = key.Trim();
-            if (!IsXagmanOnhFullKey(name) || exclude.Contains(name)
+            if (!IsXagmanOnhFullKey(name) || (exclude.Contains(name) && !CanUseRetiredOnhSupplier(name))
                 || !IsXagmanOnhPartnerInActiveRegion(name)
-                || (xagmanActiveRole == XagmanRole.FranchiseOwner && IsXagmanOnhTonyDeferred(name)))
+                || (xagmanActiveRole == XagmanRole.FranchiseOwner && (IsXagmanOnhTonyDeferred(name)
+                    || HasOnhAttemptedSupplier(xagmanActiveCharacter, name))))
                 continue;
             var actor = FindXagmanOnhPlayer(name);
             if (actor == null) continue;
@@ -721,6 +757,16 @@ public partial class SlaveWindow
             HoldXagmanOnhRegionalWork(global::XASlave.Localization.UiMessage.Authored("ONH regional work remains, but no Tony is available in this region."));
             return;
         }
+        if (rotateForFull && xagmanActiveRole == XagmanRole.Tony)
+        {
+            onhExhaustedCollectors.Add(xagmanActiveCharacter);
+            var next = xagmanOnhRunList.FirstOrDefault(k => !onhExhaustedCollectors.Contains(k) && IsXagmanOnhPartnerInActiveRegion(k));
+            if (next != null)
+            {
+                ScheduleOnhRelog(next);
+                return;
+            }
+        }
         BeginXagmanOnhReturnHome(failed, incomplete, rotateForFull);
     }
 
@@ -742,9 +788,25 @@ public partial class SlaveWindow
             return;
         ClearXagmanFocusTarget();
 
-        // A "full" rotation is not a completed unit of work for this Tony; keep the completed count
-        // tied to the index but note in the log that this was a fill-rotation, not a finished Tony.
+        // A supplier switch or deferred owner visit does not finish the character.
+        if (onhScheduledRelog && !failed && !incomplete)
+        {
+            onhScheduledRelog = false;
+            xagmanOnhIndex = xagmanOnhRunList.IndexOf(onhNextCharacter);
+            SetXagmanOnhPhase(XagmanOnhPhase.StartCharacter);
+            return;
+        }
+        onhScheduledRelog = false;
+        if (rotateForFull) onhExhaustedCollectors.Add(charKey);
+        onhLocalFinished.Add(charKey);
         xagmanOnhIndex++;
+        if (xagmanActiveRole == XagmanRole.FranchiseOwner)
+        {
+            var next = xagmanOnhRunList.Where(k => !onhLocalFinished.Contains(k))
+                .OrderByDescending(IsXagmanOnhPartnerInActiveRegion)
+                .ThenBy(k => onhOwnerVisits.ContainsKey(k)).FirstOrDefault();
+            xagmanOnhIndex = next == null ? xagmanOnhRunList.Count : xagmanOnhRunList.IndexOf(next);
+        }
         if (xagmanActiveRole == XagmanRole.Tony && IsXagmanOnhRegionComplete())
         {
             // Spare Tonys are capacity reserves, not additional passes through completed owners.
@@ -755,8 +817,8 @@ public partial class SlaveWindow
         if (xagmanActiveRole == XagmanRole.Tony)
             xagmanTonyCompletedCharacters = Math.Min(xagmanOnhIndex, xagmanTonyTotalCharacters);
         else
-            xagmanOwnerCompletedCharacters = Math.Min(xagmanOnhIndex, xagmanOwnerTotalCharacters);
-        plugin.TaskRunner.CompletedItems = xagmanOnhIndex;
+            xagmanOwnerCompletedCharacters = Math.Min(onhLocalFinished.Count, xagmanOwnerTotalCharacters);
+        plugin.TaskRunner.CompletedItems = onhLocalFinished.Count;
 
         if (xagmanOnhIndex >= xagmanOnhRunList.Count)
         {
@@ -771,7 +833,7 @@ public partial class SlaveWindow
 
     private void CompleteXagmanOnhRun(global::XASlave.Localization.UiMessage reason, bool finishedRoster)
     {
-        var fullySuccessful = finishedRoster
+        var fullySuccessful = finishedRoster && plugin.TaskRunner.IncompleteCharacters.Count == 0 && plugin.TaskRunner.FailedCharacters.Count == 0
             && onhFailedOwners.Count == 0
             && (xagmanActiveRole != XagmanRole.Tony || (xagmanOnhCompletedPartners.Count > 0
                 && GetXagmanOnhPartnerRoster().All(xagmanOnhCompletedPartners.Contains)));

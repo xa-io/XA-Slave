@@ -17,6 +17,8 @@ namespace XASlave.Services;
 // Construction validates disk/live bodies and layouts but issues no housing action.
 internal sealed unsafe class FurnitureRestoreNativeBinding
 {
+    private const string November25GameSha256 = "7CD1FED8AC63EEF70C9E1B0F112527D05CEAE39A5DAD747FE1112C98A44E9BE6";
+    private const string November25ClientStructsSha256 = "2AAF96E82FB0E68F51CEDDB6A8EFC09C5F0F69B68E3CE647DE1B95ACBDFDE6D4";
     private const string NovemberGameSha256 = "CEB4260B2574476ACF72E7B6105D0A4F8D1BD78B4E7CAB5D8115C453F2F39339";
     private const string NovemberClientStructsSha256 = "2D268F54FB6C75B511C349BA49B00E8D197C09FF64FF380ACABDCAE42A1F7D9B";
     private const string NovemberStableClientStructsSha256 = "28488F18AD05FDCD12373A83756EAB275C291B09C6AF061EF7F846AA06A36E29";
@@ -114,7 +116,8 @@ internal sealed unsafe class FurnitureRestoreNativeBinding
         var sdkHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(sdkPath)));
         var bytes = File.ReadAllBytes(fileName);
         var gameHash = Convert.ToHexString(SHA256.HashData(bytes));
-        var november = gameHash == NovemberGameSha256 && sdkHash is (NovemberClientStructsSha256 or NovemberStableClientStructsSha256);
+        var november = gameHash == NovemberGameSha256 && sdkHash is (NovemberClientStructsSha256 or NovemberStableClientStructsSha256)
+            || gameHash == November25GameSha256 && sdkHash == November25ClientStructsSha256;
         if (!november)
         {
             if (sdkHash is not ("A47750CE4BE1910C8783231F398559BCCE43E4A6AE8D255351B3BBA8247D6F9D" or "98795452ED0636E3613850176310AEF1E4E8B85AE47A3E722FF2C325CF2801D2" or "F5A2C68CCECD3E199BDA572050E98902B2E7594066C95DC7826C2D4297CD0564"))
@@ -130,36 +133,46 @@ internal sealed unsafe class FurnitureRestoreNativeBinding
         ModuleBase = moduleBase;
         if (pe.PEHeaders.PEHeader?.SizeOfImage != moduleSize)
             throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S95ECACEAEAC1B26A"), originalMessageText => new InvalidOperationException(originalMessageText));
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberInventoryRestoreProof : Sigs.FurnitureRestoreInventoryRestoreProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberStorageRestoreProof : Sigs.FurnitureRestoreStorageRestoreProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberIndoorInventoryProof : Sigs.FurnitureRestoreIndoorInventoryProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberOutdoorInventoryProof : Sigs.FurnitureRestoreOutdoorInventoryProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberIndoorStorageProof : Sigs.FurnitureRestoreIndoorStorageProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberIndoorDecisionProof : Sigs.FurnitureRestoreIndoorDecisionProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberOutdoorDecisionProof : Sigs.FurnitureRestoreOutdoorDecisionProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberWarningOpenProof : Sigs.FurnitureRestoreWarningOpenProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberIndoorPlacedSizeProof : Sigs.FurnitureRestoreIndoorPlacedSizeProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberOutdoorSizeProof : Sigs.FurnitureRestoreOutdoorSizeProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberIndoorStoredSizeProof : Sigs.FurnitureRestoreIndoorStoredSizeProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberCurrentHouseProof : Sigs.FurnitureRestoreCurrentHouseProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberAgentConstructorProof : Sigs.FurnitureRestoreAgentConstructorProof);
-        Resolve(pe, november ? Sigs.FurnitureRestoreNovemberCountProducerProof : Sigs.FurnitureRestoreCountProducerProof);
+        var november25 = gameHash == November25GameSha256;
+        void ResolveProfile(FurnitureNativeProof october, FurnitureNativeProof november3, FurnitureNativeProof november25Proof)
+            => Resolve(pe, november25 ? november25Proof : november ? november3 : october);
+
+        ResolveProfile(Sigs.FurnitureRestoreInventoryRestoreProof, Sigs.FurnitureRestoreNovemberInventoryRestoreProof, Sigs.FurnitureRestoreNovember25InventoryRestoreProof);
+        ResolveProfile(Sigs.FurnitureRestoreStorageRestoreProof, Sigs.FurnitureRestoreNovemberStorageRestoreProof, Sigs.FurnitureRestoreNovember25StorageRestoreProof);
+        ResolveProfile(Sigs.FurnitureRestoreIndoorInventoryProof, Sigs.FurnitureRestoreNovemberIndoorInventoryProof, Sigs.FurnitureRestoreNovember25IndoorInventoryProof);
+        ResolveProfile(Sigs.FurnitureRestoreOutdoorInventoryProof, Sigs.FurnitureRestoreNovemberOutdoorInventoryProof, Sigs.FurnitureRestoreNovember25OutdoorInventoryProof);
+        ResolveProfile(Sigs.FurnitureRestoreIndoorStorageProof, Sigs.FurnitureRestoreNovemberIndoorStorageProof, Sigs.FurnitureRestoreNovember25IndoorStorageProof);
+        ResolveProfile(Sigs.FurnitureRestoreIndoorDecisionProof, Sigs.FurnitureRestoreNovemberIndoorDecisionProof, Sigs.FurnitureRestoreNovember25IndoorDecisionProof);
+        ResolveProfile(Sigs.FurnitureRestoreOutdoorDecisionProof, Sigs.FurnitureRestoreNovemberOutdoorDecisionProof, Sigs.FurnitureRestoreNovember25OutdoorDecisionProof);
+        ResolveProfile(Sigs.FurnitureRestoreWarningOpenProof, Sigs.FurnitureRestoreNovemberWarningOpenProof, Sigs.FurnitureRestoreNovember25WarningOpenProof);
+        ResolveProfile(Sigs.FurnitureRestoreIndoorPlacedSizeProof, Sigs.FurnitureRestoreNovemberIndoorPlacedSizeProof, Sigs.FurnitureRestoreNovember25IndoorPlacedSizeProof);
+        ResolveProfile(Sigs.FurnitureRestoreOutdoorSizeProof, Sigs.FurnitureRestoreNovemberOutdoorSizeProof, Sigs.FurnitureRestoreNovember25OutdoorSizeProof);
+        ResolveProfile(Sigs.FurnitureRestoreIndoorStoredSizeProof, Sigs.FurnitureRestoreNovemberIndoorStoredSizeProof, Sigs.FurnitureRestoreNovember25IndoorStoredSizeProof);
+        ResolveProfile(Sigs.FurnitureRestoreCurrentHouseProof, Sigs.FurnitureRestoreNovemberCurrentHouseProof, Sigs.FurnitureRestoreNovember25CurrentHouseProof);
+        ResolveProfile(Sigs.FurnitureRestoreAgentConstructorProof, Sigs.FurnitureRestoreNovemberAgentConstructorProof, Sigs.FurnitureRestoreNovember25AgentConstructorProof);
+        ResolveProfile(Sigs.FurnitureRestoreCountProducerProof, Sigs.FurnitureRestoreNovemberCountProducerProof, Sigs.FurnitureRestoreNovember25CountProducerProof);
 
         RequireBranch(pe, Function("InventoryRestore") + 12, 1, 5, Function("OutdoorInventory"));
         RequireBranch(pe, Function("InventoryRestore") + 24, 2, 6, Function("IndoorInventory"));
         RequireBranch(pe, Function("StorageRestore") + 0x99, 1, 5, Function("IndoorStorage"));
+        var (agentTableRva, updaterRva, indoorTableRva, outdoorTableRva) = gameHash switch
+        {
+            November25GameSha256 => (0x22DC3A0, 0x1721F60, 0x21DC6A0, 0x21DC638),
+            NovemberGameSha256 => (0x22D2608, 0x1721160, 0x21D2A30, 0x21D29C8),
+            _ => (0x22CF978, 0x1721240, 0x21CFEC0, 0x21CFE58),
+        };
         var constructor = Function("AgentConstructor");
         var lea = pe.GetSectionData(checked((int)(constructor - ModuleBase)) + 0x2B).GetContent(0, 7).ToArray();
         if (!lea.AsSpan(0, 3).SequenceEqual(new byte[] { 0x48, 0x8D, 0x05 }))
             throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S61E6DF14B71A38CD"), originalMessageText => new InvalidOperationException(originalMessageText));
         AgentTable = constructor + 0x32 + BinaryPrimitives.ReadInt32LittleEndian(lea.AsSpan(3));
-        if (AgentTable - ModuleBase != (november ? 0x22D2608 : 0x22CF978)) throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("SFF0D897FD78DA6E4"), originalMessageText => new InvalidOperationException(originalMessageText));
+        if (AgentTable - ModuleBase != agentTableRva) throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("SFF0D897FD78DA6E4"), originalMessageText => new InvalidOperationException(originalMessageText));
         var updater = ResolveTableEntry(pe, AgentTable, 7);
-        if (updater - ModuleBase != (november ? 0x1721160 : 0x1721240)) throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S53FA04E3B57CF133"), originalMessageText => new InvalidOperationException(originalMessageText));
+        if (updater - ModuleBase != updaterRva) throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S53FA04E3B57CF133"), originalMessageText => new InvalidOperationException(originalMessageText));
         Pin(pe, checked((int)(updater - ModuleBase)), 0x33);
         RequireBranch(pe, updater + 0x2E, 1, 5, Function("CountProducer"));
-        IndoorListenerTable = FindReceiverTable(pe, Function("IndoorDecision"), november ? 0x21D2A30 : 0x21CFEC0);
-        OutdoorListenerTable = FindReceiverTable(pe, Function("OutdoorDecision"), november ? 0x21D29C8 : 0x21CFE58);
+        IndoorListenerTable = FindReceiverTable(pe, Function("IndoorDecision"), indoorTableRva);
+        OutdoorListenerTable = FindReceiverTable(pe, Function("OutdoorDecision"), outdoorTableRva);
 
         RequireOffset<HousingManager>(nameof(HousingManager.CurrentTerritory), 0);
         RequireOffset<HousingManager>(nameof(HousingManager.OutdoorTerritory), 8);

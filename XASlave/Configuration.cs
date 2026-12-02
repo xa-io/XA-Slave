@@ -310,6 +310,10 @@ public class Configuration : IPluginConfiguration
     // Friend rosters are shared via clipboard export/import: a Tony holds the partner's Franchise Owner
     // characters; a Franchise Owner holds the partner's Tony characters.
     public bool XagmanOutsideNetworkHelper { get; set; } = false;
+    public List<string> XagmanOnhLastExportedTonys { get; set; } = new();
+    public List<XagmanOnhTonyBalance> XagmanOnhTonyBalances { get; set; } = new();
+    public List<XagmanOnhOwnerPlan> XagmanOnhExportedOwnerPlans { get; set; } = new();
+    public List<XagmanOnhOwnerPlan> XagmanOnhOwnerPlans { get; set; } = new();
     public List<string> XagmanOnhFriendFoCharacters { get; set; } = new();
     public List<string> XagmanOnhFriendTonyCharacters { get; set; } = new();
 
@@ -403,6 +407,8 @@ public class Configuration : IPluginConfiguration
     public bool AutoCancelLoginCooldownEnabled { get; set; } = false;
     public bool AutoDisplayMsqProgressEnabled { get; set; } = false;
     public bool CopyItemNameForAllEnabled { get; set; } = false;
+    public bool DalamudTestBadgeEnabled { get; set; }
+    public bool DalamudFundraiser1BadgeEnabled { get; set; }
     public bool DisableTitleScreenMovieEnabled { get; set; } = false;
     public bool ShowItemIdEnabled { get; set; } = false;
     public bool AutoDisplayIdsEnabled { get; set; } = false;

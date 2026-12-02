@@ -171,9 +171,16 @@ public partial class SlaveWindow
         return true;
     }
 
+    private void StopXagmanOnhForVersionMismatch(string failure)
+    {
+        if (onhCollectionHeld || !string.IsNullOrEmpty(onhVersionFailure)) return;
+        RejectXagmanOnhTradeVersions(failure);
+        ChatHelper.TrySend($"/echo [Xagman ONH] Unable to move forward due to version differences. {failure}");
+    }
+
     private void RejectXagmanOnhTradeVersions(string failure)
     {
-        if (onhCollectionHeld) return;
+        if (onhCollectionHeld || !string.IsNullOrEmpty(onhVersionFailure)) return;
         onhVersionFailure = string.IsNullOrWhiteSpace(failure) ? "The ONH peer did not supply matching XA Slave and Dropbox versions." : failure;
         if (onhVersionFailureUiMessage?.Original != onhVersionFailure)
             onhVersionFailureUiMessage = GetXagmanTradeVersionFailureMessage(onhVersionFailure);

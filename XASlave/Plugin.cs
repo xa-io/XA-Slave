@@ -315,6 +315,8 @@ public sealed class Plugin : IDalamudPlugin
     private UiFlags appliedSpecialRenderUiFlags;
     private bool hasAppliedSpecialRenderUiFlags;
     private bool isDisposed;
+    internal DalamudBadgeOverlay DalamudBadges { get; } = new();
+
     private UiLocaleFonts? uiLocaleFonts;
     private bool xaModMutationPending;
     private readonly Queue<DeferredStartupAction> deferredStartupActions = new();
@@ -744,7 +746,7 @@ public sealed class Plugin : IDalamudPlugin
         });
         if (Configuration.DisplayActualQueuePositionEnabled)
         {
-            QueuePostLoadXAModActivation("DisplayActualQueuePositionEnabled", "Display Actual Queue Position", PostLoadXAModActivationInitialDelaySeconds + (PostLoadXAModActivationSpacingSeconds * 3), () =>
+            QueuePostLoadXAModActivation("DisplayActualQueuePositionEnabled", "World Transfer Queue", PostLoadXAModActivationInitialDelaySeconds + (PostLoadXAModActivationSpacingSeconds * 3), () =>
             {
                 if (!QueuePositionDisplay.RestoreEnabledOnStartup())
                 {
@@ -1451,6 +1453,7 @@ public sealed class Plugin : IDalamudPlugin
             using var font = uiLocaleFonts.Push();
             WindowSystem.Draw();
             AutoRestoreFurniture.DrawResults();
+            DalamudBadges.Draw(Configuration);
         }).GetAwaiter().GetResult();
     }
 
@@ -1754,7 +1757,7 @@ public sealed class Plugin : IDalamudPlugin
             pending.Add($"No UI Fade: {NoUiFade.StatusText}");
 
         if (IsStartupArmingPending(QueuePositionDisplay.IsStartupArmingPending, QueuePositionDisplay.StatusText))
-            pending.Add($"Queue Position Display: {QueuePositionDisplay.StatusText}");
+            pending.Add($"World Transfer Queue: {QueuePositionDisplay.StatusText}");
 
         if (IsStartupArmingPending(SightDistance.IsStartupArmingPending, SightDistance.StatusText))
             pending.Add($"Custom Sight Distance: {SightDistance.StatusText}");
@@ -1817,7 +1820,7 @@ public sealed class Plugin : IDalamudPlugin
         yield return CreateStartupSurfaceStatus("Cancel Login Cooldown", Configuration.AutoCancelLoginCooldownEnabled, SystemWindowMods.CancelLoginCooldownStatusText);
         yield return CreateStartupSurfaceStatus("Auto Skip Cutscenes", Configuration.AutoSkipCutscenesEnabled, AutoSkipCutscenes.StatusText, "AutoSkipCutscenesEnabled");
         yield return CreateStartupSurfaceStatus("Prevent Lobby Exit", Configuration.AutoPreventGameExitingFromLobbyErrorsEnabled, SystemWindowMods.PreventLobbyExitStatusText);
-        yield return CreateStartupSurfaceStatus("Queue Position Display", Configuration.DisplayActualQueuePositionEnabled, QueuePositionDisplay.StatusText, "DisplayActualQueuePositionEnabled");
+        yield return CreateStartupSurfaceStatus("World Transfer Queue", Configuration.DisplayActualQueuePositionEnabled, QueuePositionDisplay.StatusText, "DisplayActualQueuePositionEnabled");
         yield return CreateStartupSurfaceStatus("Replace Unowned Mount Hotbars", Configuration.ReplaceUnownedMountHotbarsEnabled, ReplaceUnownedMountHotbars.StatusText, "ReplaceUnownedMountHotbarsEnabled");
         yield return CreateStartupSurfaceStatus("Hotbar Maintainer", Configuration.PvpHotbarsEnabled, PvpHotbars.StatusText);
         yield return CreateStartupSurfaceStatus("Disable Title Screen Movie", Configuration.DisableTitleScreenMovieEnabled, SystemWindowMods.DisableTitleScreenMovieStatusText);
@@ -5829,6 +5832,13 @@ public sealed class Plugin : IDalamudPlugin
 
     private IEnumerable<XAModCommandDefinition> GetAllXAModDefinitions()
     {
+        foreach (var badge in DalamudBadgeOverlay.Badges)
+        {
+            yield return new(badge.Key, UiLocale.Native(badge.LabelKey), XAModsRestoreScope.Ui,
+                () => badge.IsEnabled(Configuration), value => value, value => badge.SetEnabled(Configuration, value),
+                () => UiMessage.Key(badge.IsEnabled(Configuration) ? "S92C1CDFDF4CB9CF6" : "S75081B593D15CF6E"));
+        }
+
         yield return new("custom-mouse", global::XASlave.Localization.UiLocale.Native("SD216F5BE3C2D80DD"), XAModsRestoreScope.Game, () => Configuration.CustomMouseEnabled, CustomMouse.SetEnabled, applied => Configuration.CustomMouseEnabled = applied, () => CustomMouse.StatusTextMessage);
         yield return new("auto-allow-multiple-game-instances", global::XASlave.Localization.UiLocale.Native("S70C9D007A7F6FE3E"), XAModsRestoreScope.Game, () => Configuration.AutoAllowMultipleGameInstancesEnabled, SystemWindowMods.SetAllowMultipleGameInstancesEnabled, applied => Configuration.AutoAllowMultipleGameInstancesEnabled = applied, () => SystemWindowMods.AllowMultipleGameInstancesStatusTextMessage);
         yield return new("auto-cancel-login-cooldown", global::XASlave.Localization.UiLocale.Native("SBAA9A862D2C2AC8C"), XAModsRestoreScope.Game, () => Configuration.AutoCancelLoginCooldownEnabled, SystemWindowMods.SetCancelLoginCooldownEnabled, applied => Configuration.AutoCancelLoginCooldownEnabled = applied, () => SystemWindowMods.CancelLoginCooldownStatusTextMessage);
@@ -5900,7 +5910,7 @@ public sealed class Plugin : IDalamudPlugin
             return BetterCastBar.SetEnabled(value);
         }, applied => Configuration.BetterCastBarEnabled = applied, () => BetterCastBar.StatusTextMessage);
         yield return new("better-duty-finder", global::XASlave.Localization.UiLocale.Native("S023C4C5983AAE7D3"), XAModsRestoreScope.Ui, () => Configuration.BetterDutyFinderEnabled, BetterDutyFinder.SetEnabled, applied => Configuration.BetterDutyFinderEnabled = applied, () => BetterDutyFinder.StatusTextMessage);
-        yield return new("display-actual-queue-position", global::XASlave.Localization.UiLocale.Native("SA67487F2DBAEAB93"), XAModsRestoreScope.Game, () => Configuration.DisplayActualQueuePositionEnabled, QueuePositionDisplay.SetEnabled, applied => Configuration.DisplayActualQueuePositionEnabled = applied, () => QueuePositionDisplay.StatusTextMessage);
+        yield return new("display-actual-queue-position", global::XASlave.Localization.UiLocale.Native(global::XASlave.Localization.UiLocale.Key("World Transfer Queue")), XAModsRestoreScope.Game, () => Configuration.DisplayActualQueuePositionEnabled, QueuePositionDisplay.SetEnabled, applied => Configuration.DisplayActualQueuePositionEnabled = applied, () => QueuePositionDisplay.StatusTextMessage);
         yield return new("replace-unowned-mount-hotbars", global::XASlave.Localization.UiLocale.Native("S6D3BD3F66D7757D7"), XAModsRestoreScope.Game, () => Configuration.ReplaceUnownedMountHotbarsEnabled, ReplaceUnownedMountHotbars.SetEnabled, applied => Configuration.ReplaceUnownedMountHotbarsEnabled = applied, () => ReplaceUnownedMountHotbars.StatusTextMessage);
         yield return new("pvp-hotbars", global::XASlave.Localization.UiLocale.Native(global::XASlave.Localization.UiLocale.Key("Hotbar Maintainer")), XAModsRestoreScope.Game, () => Configuration.PvpHotbarsEnabled, PvpHotbars.SetEnabled, applied => Configuration.PvpHotbarsEnabled = applied, () => PvpHotbars.StatusTextMessage);
         yield return new("target-command-fix", global::XASlave.Localization.UiLocale.Native("S762FC3E87F23DC97"), XAModsRestoreScope.Game, () => Configuration.TargetCommandFixEnabled, TargetCommandFix.SetEnabled, applied => Configuration.TargetCommandFixEnabled = applied, () => TargetCommandFix.StatusTextMessage);
@@ -6618,5 +6628,5 @@ public sealed class Plugin : IDalamudPlugin
 
 internal static class BuildInfo
 {
-    public const string Version = "0.0.0.71";
+    public const string Version = "0.0.0.72";
 }

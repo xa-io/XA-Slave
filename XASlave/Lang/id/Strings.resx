@@ -458,7 +458,7 @@
     <comment>Source: XASlave/Windows/Tasks/XagmanPanel.cs</comment>
   </data>
   <data name="S04475D8DC1B8F0A7" xml:space="preserve">
-    <value>Menampilkan posisi antrean, waktu berlalu, dan perkiraan waktu pada tampilan antrean yang didukung.</value>
+    <value>World Visit juga menampilkan waktu yang sudah Anda habiskan dalam antrean dan perkiraan sisa waktu tunggu.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S0457A3A147CD64EA" xml:space="preserve">
@@ -8756,7 +8756,7 @@ Menunggu hingga 30 detik jika dalam pertempuran, lalu mengirim /leaveDuty + meng
     <comment>Source: XASlave/Services/ViewSingleItemPreview.cs</comment>
   </data>
   <data name="S4DDE4870AEE4F22C" xml:space="preserve">
-    <value>Menampilkan posisi antrean dan detail perkiraan waktu bila tersedia.</value>
+    <value>Menampilkan posisi Anda dalam antrean World Visit dan Duty Finder.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S4DE4C17233F3D3A7" xml:space="preserve">
@@ -14754,7 +14754,7 @@ Diharapkan: {0}</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S825BF42D898C87C2" xml:space="preserve">
-    <value>Aktifkan/nonaktifkan `Tampilkan Posisi Antrean Aktual`.</value>
+    <value>Aktifkan atau nonaktifkan tampilan antrean perpindahan dunia.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S8269058D9A02F0D0" xml:space="preserve">
@@ -18916,7 +18916,7 @@ Setara dengan dfunc GetGCRank/GetFlamesGCRank/GetAddersGCRank/GetMaelstromGCRank
     <comment>Source: XASlave/Windows/Panels/PluginOperationsPanel.cs; XASlave/Windows/SlaveWindow.cs; core-translation-english.json</comment>
   </data>
   <data name="SA67487F2DBAEAB93" xml:space="preserve">
-    <value>Tampilkan Posisi Antrean Aktual</value>
+    <value>Antrean perpindahan dunia</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SA6771B5E4B120506" xml:space="preserve">
@@ -24771,7 +24771,7 @@ NamePlate siap + PlayerAvailable + tidak melakukan cast + tidak bertarung.</valu
     <comment>Source: XASlave/Windows/SlaveWindow.Debug.cs</comment>
   </data>
   <data name="SDADC2844CE20395E" xml:space="preserve">
-    <value>Memperluas tampilan antrean dengan informasi posisi dan ETA.</value>
+    <value>Menampilkan posisi Anda dalam antrean World Visit dan Duty Finder.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SDADCF30D9C0B1F5C" xml:space="preserve">
@@ -30486,5 +30486,53 @@ Sebaiknya lakukan saat pangkat Anda 6+ agar memiliki akses penawaran plot.</valu
   </data>
   <data name="SD6E71305F0461061" xml:space="preserve">
     <value>Menunggu kunjungan pemasok berikutnya di dalam gim.</value>
+  </data>
+  <data name="S82E8C6DDC68951B0" xml:space="preserve">
+    <value>Slot baru</value>
+  </data>
+  <data name="SA3C6DCDA40FB34A8" xml:space="preserve">
+    <value>Sisa slot</value>
+  </data>
+  <data name="S9C1E28BBFC43E7DE" xml:space="preserve">
+    <value>Gil diperlukan</value>
+  </data>
+  <data name="SAA0E972FF9AAD6ED" xml:space="preserve">
+    <value>Perlu {0} slot / {1} kosong</value>
+  </data>
+  <data name="S379B77C8ADF6657F" xml:space="preserve">
+    <value>Mungkin kurang</value>
+  </data>
+  <data name="SE1D7DE25EB138E5A" xml:space="preserve">
+    <value>Perkiraan hanya menghitung ruang terukur dalam tumpukan yang belum penuh.</value>
+  </data>
+  <data name="SCCA0017470F5C1EB" xml:space="preserve">
+    <value>Saldo slot {0}. Tambahkan Tony lagi.</value>
+  </data>
+  <data name="S5DF890AA4BBADF4F" xml:space="preserve">
+    <value>Ekspor daftar Tony terbaru dan minta pengguna FO mengimpornya sebelum memulai.</value>
+  </data>
+  <data name="S7D29633825186C70" xml:space="preserve">
+    <value>Pengguna FO harus mengimpor daftar Tony terbaru.</value>
+  </data>
+  <data name="S9E20659593910F6C" xml:space="preserve">
+    <value>Antrean perpindahan dunia</value>
+  </data>
+  <data name="SB991A268D3CCC454" xml:space="preserve">
+    <value>Lencana Dalamud</value>
+  </data>
+  <data name="S215F67CE33117488" xml:space="preserve">
+    <value>Lencana Uji Coba</value>
+  </data>
+  <data name="S59B98DBD3E47495C" xml:space="preserve">
+    <value>Donatur Penggalangan Dana Pertama</value>
+  </data>
+  <data name="S5DF9ACDF780B2D97" xml:space="preserve">
+    <value>Pilih lencana yang ingin ditampilkan di layar judul Anda.</value>
+  </data>
+  <data name="S0B1321847889713B" xml:space="preserve">
+    <value>Diberikan atas partisipasi dalam pengujian lencana.</value>
+  </data>
+  <data name="SCC4E44202F40F01F" xml:space="preserve">
+    <value>Diberikan atas partisipasi dalam penggalangan dana pertama untuk pembaruan gim.</value>
   </data>
 </root>

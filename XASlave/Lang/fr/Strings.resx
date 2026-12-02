@@ -458,7 +458,7 @@
     <comment>Source: XASlave/Windows/Tasks/XagmanPanel.cs</comment>
   </data>
   <data name="S04475D8DC1B8F0A7" xml:space="preserve">
-    <value>Affiche la position dans la file, le temps écoulé et une estimation du délai sur les affichages de file pris en charge.</value>
+    <value>Le voyage inter-Monde affiche aussi le temps écoulé et une estimation du temps restant.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S0457A3A147CD64EA" xml:space="preserve">
@@ -8756,7 +8756,7 @@ Attend jusqu’à 30s en cas de combat, puis envoie /leaveDuty et confirme Oui.<
     <comment>Source: XASlave/Services/ViewSingleItemPreview.cs</comment>
   </data>
   <data name="S4DDE4870AEE4F22C" xml:space="preserve">
-    <value>Affiche la position dans la file et l’estimation du délai lorsqu’elles sont disponibles.</value>
+    <value>Affiche votre position dans la file du voyage inter-Monde et de l’outil de mission.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S4DE4C17233F3D3A7" xml:space="preserve">
@@ -14754,7 +14754,7 @@ Chemin attendu : {0}</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S825BF42D898C87C2" xml:space="preserve">
-    <value>Activer/désactiver `Afficher la position réelle dans la file`.</value>
+    <value>Activer ou désactiver la file d’attente du voyage inter-Monde.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S8269058D9A02F0D0" xml:space="preserve">
@@ -18916,7 +18916,7 @@ Ctrl+clic gauche : examiner. Ctrl+clic droit : ouvrir la plaque de personnage.</
     <comment>Source: XASlave/Windows/Panels/PluginOperationsPanel.cs; XASlave/Windows/SlaveWindow.cs; core-translation-english.json</comment>
   </data>
   <data name="SA67487F2DBAEAB93" xml:space="preserve">
-    <value>Afficher la position réelle dans la file</value>
+    <value>File d’attente du voyage inter-Monde</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SA6771B5E4B120506" xml:space="preserve">
@@ -24771,7 +24771,7 @@ NamePlate prêt + PlayerAvailable + aucune incantation + hors combat.</value>
     <comment>Source: XASlave/Windows/SlaveWindow.Debug.cs</comment>
   </data>
   <data name="SDADC2844CE20395E" xml:space="preserve">
-    <value>Complète les affichages de file avec la position et le temps d’attente estimé.</value>
+    <value>Affiche votre position dans la file du voyage inter-Monde et de l’outil de mission.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SDADCF30D9C0B1F5C" xml:space="preserve">
@@ -30486,5 +30486,53 @@ Il est préférable de le faire au rang 6 ou plus afin d’avoir accès aux ench
   </data>
   <data name="SD6E71305F0461061" xml:space="preserve">
     <value>En attente du prochain ravitaillement en jeu.</value>
+  </data>
+  <data name="S82E8C6DDC68951B0" xml:space="preserve">
+    <value>Nouvelles places</value>
+  </data>
+  <data name="SA3C6DCDA40FB34A8" xml:space="preserve">
+    <value>Places restantes</value>
+  </data>
+  <data name="S9C1E28BBFC43E7DE" xml:space="preserve">
+    <value>Gils requis</value>
+  </data>
+  <data name="SAA0E972FF9AAD6ED" xml:space="preserve">
+    <value>{0} places requises / {1} libres</value>
+  </data>
+  <data name="S379B77C8ADF6657F" xml:space="preserve">
+    <value>Manque possible</value>
+  </data>
+  <data name="SE1D7DE25EB138E5A" xml:space="preserve">
+    <value>Le calcul compte uniquement la place mesurée dans les piles entamées.</value>
+  </data>
+  <data name="SCCA0017470F5C1EB" xml:space="preserve">
+    <value>{0} places nécessaires. Ajoutez des Tonys.</value>
+  </data>
+  <data name="S5DF890AA4BBADF4F" xml:space="preserve">
+    <value>Exportez la liste de Tony mise à jour et demandez au FO de l’importer avant le démarrage.</value>
+  </data>
+  <data name="S7D29633825186C70" xml:space="preserve">
+    <value>Le FO doit importer le dernier export des Tony.</value>
+  </data>
+  <data name="S9E20659593910F6C" xml:space="preserve">
+    <value>File d’attente du voyage inter-Monde</value>
+  </data>
+  <data name="SB991A268D3CCC454" xml:space="preserve">
+    <value>Badges Dalamud</value>
+  </data>
+  <data name="S215F67CE33117488" xml:space="preserve">
+    <value>Badge de test</value>
+  </data>
+  <data name="S59B98DBD3E47495C" xml:space="preserve">
+    <value>Donateur de la première collecte</value>
+  </data>
+  <data name="S5DF9ACDF780B2D97" xml:space="preserve">
+    <value>Choisissez les badges à afficher localement sur votre écran titre.</value>
+  </data>
+  <data name="S0B1321847889713B" xml:space="preserve">
+    <value>Décerné pour avoir testé les badges.</value>
+  </data>
+  <data name="SCC4E44202F40F01F" xml:space="preserve">
+    <value>Décerné pour avoir participé à la première collecte de fonds pour une mise à jour.</value>
   </data>
 </root>

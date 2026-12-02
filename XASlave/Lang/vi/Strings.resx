@@ -458,7 +458,7 @@
     <comment>Source: XASlave/Windows/Tasks/XagmanPanel.cs</comment>
   </data>
   <data name="S04475D8DC1B8F0A7" xml:space="preserve">
-    <value>Hiện vị trí hàng đợi, thời gian đã trôi qua và ETA trên các màn hình hàng đợi được hỗ trợ.</value>
+    <value>World Visit còn hiển thị thời gian đã chờ và thời gian chờ còn lại ước tính.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S0457A3A147CD64EA" xml:space="preserve">
@@ -8756,7 +8756,7 @@ Chờ tối đa 30s nếu đang chiến đấu, rồi gửi /leaveDuty + xác nh
     <comment>Source: XASlave/Services/ViewSingleItemPreview.cs</comment>
   </data>
   <data name="S4DDE4870AEE4F22C" xml:space="preserve">
-    <value>Hiện vị trí hàng đợi và chi tiết ETA khi có.</value>
+    <value>Hiển thị vị trí của bạn trong hàng đợi World Visit và Duty Finder.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S4DE4C17233F3D3A7" xml:space="preserve">
@@ -14754,7 +14754,7 @@ Dự kiến: {0}</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S825BF42D898C87C2" xml:space="preserve">
-    <value>Bật/tắt `Hiện vị trí hàng đợi thực`.</value>
+    <value>Bật hoặc tắt hiển thị hàng đợi chuyển thế giới.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S8269058D9A02F0D0" xml:space="preserve">
@@ -18916,7 +18916,7 @@ Tương đương dfunc GetGCRank/GetFlamesGCRank/GetAddersGCRank/GetMaelstromGCR
     <comment>Source: XASlave/Windows/Panels/PluginOperationsPanel.cs; XASlave/Windows/SlaveWindow.cs; core-translation-english.json</comment>
   </data>
   <data name="SA67487F2DBAEAB93" xml:space="preserve">
-    <value>Hiện vị trí hàng đợi thực</value>
+    <value>Hàng đợi chuyển thế giới</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SA6771B5E4B120506" xml:space="preserve">
@@ -24771,7 +24771,7 @@ NamePlate sẵn sàng + PlayerAvailable + không niệm + không chiến đấu.
     <comment>Source: XASlave/Windows/SlaveWindow.Debug.cs</comment>
   </data>
   <data name="SDADC2844CE20395E" xml:space="preserve">
-    <value>Mở rộng hiển thị hàng đợi với vị trí và thời gian dự kiến.</value>
+    <value>Hiển thị vị trí của bạn trong hàng đợi World Visit và Duty Finder.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SDADCF30D9C0B1F5C" xml:space="preserve">
@@ -30486,5 +30486,53 @@ Nên làm khi FC cấp 6 trở lên để có quyền đấu giá lô đất.</v
   </data>
   <data name="SD6E71305F0461061" xml:space="preserve">
     <value>Đang chờ lần tiếp tế tiếp theo trong trò chơi.</value>
+  </data>
+  <data name="S82E8C6DDC68951B0" xml:space="preserve">
+    <value>Ô mới</value>
+  </data>
+  <data name="SA3C6DCDA40FB34A8" xml:space="preserve">
+    <value>Ô còn lại</value>
+  </data>
+  <data name="S9C1E28BBFC43E7DE" xml:space="preserve">
+    <value>Gil cần</value>
+  </data>
+  <data name="SAA0E972FF9AAD6ED" xml:space="preserve">
+    <value>Cần {0} ô / trống {1} ô</value>
+  </data>
+  <data name="S379B77C8ADF6657F" xml:space="preserve">
+    <value>Có thể thiếu</value>
+  </data>
+  <data name="SE1D7DE25EB138E5A" xml:space="preserve">
+    <value>Ước tính chỉ tính chỗ trống đã đo trong các chồng chưa đầy.</value>
+  </data>
+  <data name="SCCA0017470F5C1EB" xml:space="preserve">
+    <value>Số ô còn lại: {0}. Hãy thêm Tony.</value>
+  </data>
+  <data name="S5DF890AA4BBADF4F" xml:space="preserve">
+    <value>Xuất danh sách Tony đã cập nhật và yêu cầu người dùng FO nhập trước khi bắt đầu.</value>
+  </data>
+  <data name="S7D29633825186C70" xml:space="preserve">
+    <value>Người dùng FO cần nhập bản xuất danh sách Tony mới nhất.</value>
+  </data>
+  <data name="S9E20659593910F6C" xml:space="preserve">
+    <value>Hàng đợi chuyển thế giới</value>
+  </data>
+  <data name="SB991A268D3CCC454" xml:space="preserve">
+    <value>Huy hiệu Dalamud</value>
+  </data>
+  <data name="S215F67CE33117488" xml:space="preserve">
+    <value>Huy hiệu thử nghiệm</value>
+  </data>
+  <data name="S59B98DBD3E47495C" xml:space="preserve">
+    <value>Người quyên góp đợt 1</value>
+  </data>
+  <data name="S5DF9ACDF780B2D97" xml:space="preserve">
+    <value>Chọn huy hiệu để hiển thị trên màn hình tiêu đề của bạn.</value>
+  </data>
+  <data name="S0B1321847889713B" xml:space="preserve">
+    <value>Được trao khi tham gia thử nghiệm huy hiệu.</value>
+  </data>
+  <data name="SCC4E44202F40F01F" xml:space="preserve">
+    <value>Được trao khi tham gia đợt gây quỹ đầu tiên cho bản cập nhật.</value>
   </data>
 </root>

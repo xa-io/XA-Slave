@@ -30,7 +30,9 @@ public partial class SlaveWindow
     // "Tony List"); a Franchise Owner exports FO characters (imported into the partner Tony's "FO List").
     private sealed class XagmanOnhCharacterListPackage
     {
-        public int SchemaVersion { get; set; } = 1;
+        public int SchemaVersion { get; set; } = 2;
+        public List<XagmanOnhTonyBalance> Tonys { get; set; } = new();
+        public List<XagmanOnhOwnerPlan> Owners { get; set; } = new();
         public string Kind { get; set; } = "xagman-onh-characters";
         public string Role { get; set; } = string.Empty;
         public DateTime ExportedAtUtc { get; set; }
@@ -120,9 +122,21 @@ public partial class SlaveWindow
             Role = cfg.XagmanRole.ToString(),
             ExportedAtUtc = DateTime.UtcNow,
             Characters = names,
+            Tonys = cfg.XagmanRole == XagmanRole.Tony ? BuildOnhTonyBalances(names) : new(),
+            Owners = cfg.XagmanRole == XagmanRole.FranchiseOwner ? BuildOnhOwnerPlans(names) : new(),
         };
+        if (cfg.XagmanRole == XagmanRole.FranchiseOwner)
+        {
+            cfg.XagmanOnhExportedOwnerPlans = package.Owners;
+            cfg.Save();
+        }
         var json = JsonSerializer.Serialize(package, xagmanItemListJsonOptions);
         ImGui.SetClipboardText(json);
+        if (cfg.XagmanRole == XagmanRole.Tony)
+        {
+            cfg.XagmanOnhLastExportedTonys = names.ToList();
+            cfg.Save();
+        }
         arImportStatus = global::XASlave.Localization.UiMessage.Store(ref arImportStatusUiMessage, global::XASlave.Localization.UiMessage.Format("S7C575C885AB97873", names.Count, cfg.XagmanRole));
         arImportStatusExpiry = DateTime.UtcNow.AddSeconds(8);
     }
@@ -137,7 +151,8 @@ public partial class SlaveWindow
         }
 
         List<string> names;
-        string? exporterRole = null;
+        List<XagmanOnhOwnerPlan> plans = new();
+        List<XagmanOnhTonyBalance> balances = new();
         if (raw.TrimStart().StartsWith("{", StringComparison.Ordinal))
         {
             try
@@ -149,7 +164,25 @@ public partial class SlaveWindow
                     return false;
                 }
                 names = package.Characters;
-                exporterRole = package.Role;
+                var exporterRole = package.Role;
+                var expected = cfg.XagmanRole == XagmanRole.Tony ? XagmanRole.FranchiseOwner : XagmanRole.Tony;
+                if (!string.IsNullOrWhiteSpace(exporterRole) && !expected.ToString().Equals(exporterRole, StringComparison.OrdinalIgnoreCase))
+                {
+                    message = global::XASlave.Localization.UiMessage.Format("SAD171453EDD14538", exporterRole, cfg.XagmanRole, expected);
+                    return false;
+                }
+                if (package.SchemaVersion == 2 && exporterRole == nameof(XagmanRole.Tony) && package.Kind == "xagman-onh-characters")
+                    balances = (package.Tonys ?? new()).Where(t => t != null && IsXagmanOnhFullKey(t.Character)
+                        && t.Slots is >= 0 and <= 140 && t.Gil is >= 0 and <= XagmanWalletLimit
+                        && (!t.AllBagItemsMeasured || t.PartialStackRoom != null)
+                        && (t.PartialStackRoom == null || t.PartialStackRoom.All(r => r.Key is > 0 and < 2_000_000
+                            && r.Key % 1_000_000 > 19 && r.Value >= 0))
+                        && t.Pay >= 0 && t.Pay <= t.Gil
+                        && (t.MinimumGil == null || (t.MinimumGil >= 0 && t.Pay == Math.Max(0, t.Gil - t.MinimumGil.Value)))
+                        && t.ObservedUtc > DateTime.MinValue).ToList();
+                if (package.SchemaVersion == 2 && exporterRole == nameof(XagmanRole.FranchiseOwner)
+                    && package.Kind == "xagman-onh-characters")
+                    plans = (package.Owners ?? new()).Where(IsValidOnhOwnerPlan).ToList();
             }
             catch (Exception ex)
             {
@@ -174,16 +207,21 @@ public partial class SlaveWindow
         var (list, _) = GetXagmanOnhFriendContext(cfg);
         list.Clear();
         list.AddRange(names);
+        if (cfg.XagmanRole == XagmanRole.Tony)
+        {
+            cfg.XagmanOnhOwnerPlans = plans.Where(p => names.Contains(p.Character, StringComparer.OrdinalIgnoreCase))
+                .DistinctBy(p => p.Character, StringComparer.OrdinalIgnoreCase).ToList();
+            RefreshOnhSupplyForecast();
+        }
+        else
+        {
+            cfg.XagmanOnhTonyBalances = balances.Where(t => names.Contains(t.Character, StringComparer.OrdinalIgnoreCase))
+                .DistinctBy(t => t.Character, StringComparer.OrdinalIgnoreCase).ToList();
+            RefreshOnhOwnerGilForecast();
+        }
         cfg.Save();
 
-        var directionNote = global::XASlave.Localization.UiMessage.Raw(string.Empty);
-        if (!string.IsNullOrWhiteSpace(exporterRole) && Enum.TryParse<XagmanRole>(exporterRole, true, out var parsedRole))
-        {
-            var expected = cfg.XagmanRole == XagmanRole.Tony ? XagmanRole.FranchiseOwner : XagmanRole.Tony;
-            if (parsedRole != expected)
-                directionNote = global::XASlave.Localization.UiMessage.Format("SAD171453EDD14538", parsedRole, cfg.XagmanRole, expected);
-        }
-        message = global::XASlave.Localization.UiMessage.Format("S29664E16D485ECD7", names.Count, directionNote);
+        message = global::XASlave.Localization.UiMessage.Format("S29664E16D485ECD7", names.Count, string.Empty);
         return true;
     }
 
@@ -205,6 +243,8 @@ public partial class SlaveWindow
         if (global::XASlave.Localization.UiNative.Button((global::XASlave.Localization.UiLocale.Native("S83B12C2216EFB4FD") + "##xagmanOnhFriendClear")))
         {
             list.Clear();
+            if (cfg.XagmanRole == XagmanRole.Tony) cfg.XagmanOnhOwnerPlans.Clear();
+            else { cfg.XagmanOnhTonyBalances.Clear(); onhOwnerGilForecast.Clear(); }
             cfg.Save();
         }
         ImGui.SameLine();
@@ -244,7 +284,10 @@ public partial class SlaveWindow
                 {
                     if (global::XASlave.Localization.UiNative.SmallButton((global::XASlave.Localization.UiLocale.Native("S4B68AB3847FEDA7D") + $"##xagmanOnhFriendRm{i}")))
                     {
+                        if (cfg.XagmanRole == XagmanRole.Tony) cfg.XagmanOnhOwnerPlans.RemoveAll(p => p.Character.Equals(list[i], StringComparison.OrdinalIgnoreCase));
+                        else cfg.XagmanOnhTonyBalances.RemoveAll(t => t.Character.Equals(list[i], StringComparison.OrdinalIgnoreCase));
                         list.RemoveAt(i);
+                        if (cfg.XagmanRole == XagmanRole.FranchiseOwner) RefreshOnhOwnerGilForecast();
                         cfg.Save();
                         break;
                     }
@@ -253,12 +296,17 @@ public partial class SlaveWindow
 
         }
         ImGui.TextDisabled(global::XASlave.Localization.UiLocale.FormatKey("SCFD020B242DFDEF9", list.Count));
+        DrawOnhForecast(cfg);
     }
 
     // Show imported names alongside the live offline queue and run-local outcomes.
     private void DrawXagmanOnhQueueView(Configuration cfg)
     {
-        var (list, label) = GetXagmanOnhFriendContext(cfg);
+        DrawOnhLocalQueue(cfg);
+        var (roster, label) = GetXagmanOnhFriendContext(cfg);
+        var list = roster.Where(name => xagmanRunning
+            ? !xagmanOnhCompletedPartners.Contains(name) && (!onhRetiredTonys.Contains(name) || CanUseRetiredOnhSupplier(name))
+            : cfg.XagmanRole != onhLastRole || !onhFinishedPartners.Contains(name)).ToList();
         ImGui.TextDisabled(global::XASlave.Localization.UiLocale.FormatKey("SAD1C68924E3212A6", label));
         if (list.Count == 0)
         {
@@ -286,8 +334,14 @@ public partial class SlaveWindow
                 ImGui.TableNextColumn();
                 var name = list[i].Trim();
                 var position = onhWaitingOwners.FindIndex(x => x.Equals(name, StringComparison.OrdinalIgnoreCase));
-                var status = ((onhFailedOwners.Contains(name) ? global::XASlave.Localization.UiMessage.Key("S031A8F0F659DF890") : (onhRetiredTonys.Contains(name) ? global::XASlave.Localization.UiMessage.Key("S9280DCBD5E5A2D4A") : (xagmanOnhCompletedPartners.Contains(name) ? global::XASlave.Localization.UiMessage.Key("S22A970D2E5B1CC23") : (name.Equals(xagmanOnhEngagedPartner, StringComparison.OrdinalIgnoreCase) ? global::XASlave.Localization.UiMessage.Key("S92340695899BD2D8") : (position >= 0 ? global::XASlave.Localization.UiMessage.Format("SBBF393609432CA35", position + 1) : global::XASlave.Localization.UiMessage.Key("S331551B0DE4157C9"))))))).Display;
-                ImGui.TextDisabled(status);
+                var status = onhFailedOwners.Contains(name) || (!xagmanRunning && cfg.XagmanRole == onhLastRole && onhShortPartners.Contains(name)) ? global::XASlave.Localization.UiLocale.Get("S91A7AE692DB73732")
+                    : name.Equals(xagmanOnhEngagedPartner, StringComparison.OrdinalIgnoreCase) ? global::XASlave.Localization.UiLocale.Get("S92340695899BD2D8")
+                    : onhPendingNeeds.ContainsKey(name) ? global::XASlave.Localization.UiLocale.Get("SA4D50FB854036548")
+                    : position >= 0 ? global::XASlave.Localization.UiLocale.FormatKey("SBBF393609432CA35", position + 1)
+                    : global::XASlave.Localization.UiLocale.Get("S331551B0DE4157C9");
+                ImGui.TextDisabled(onhPartnerSelling && name.Equals(xagmanOnhEngagedPartner, StringComparison.OrdinalIgnoreCase)
+                    ? GetXagmanOnhPhaseMessage(XagmanOnhPhase.FoAwaitSale).Display : status);
+                DrawOnhRemaining(name);
             }
 
         }

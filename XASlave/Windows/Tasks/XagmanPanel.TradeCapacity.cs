@@ -54,7 +54,8 @@ public partial class SlaveWindow
             && !text.Contains(" cap ", StringComparison.Ordinal)).ToArray();
         onhTellOutbox.Clear();
         foreach (var text in retained) onhTellOutbox.Enqueue(text);
-        if (notifyRemote && outgoing is { Onh: true } && outgoing.Local.Scope == "onh/" + onhSession
+        if (notifyRemote && outgoing is { Onh: true } && outgoing.LastTellQueuedUtc != DateTime.MinValue
+            && outgoing.Local.Scope == "onh/" + onhSession
             && onhTellOutbox.Count < 8)
             onhTellOutbox.Enqueue($"/xa onh {onhSession} capend {XagmanTradeCapacityProtocol.Revision} {outgoing.Sequence} {outgoing.Id}");
     }
@@ -178,7 +179,18 @@ public partial class SlaveWindow
             ReceiverEntityId = receiverEntityId,
             TaskRunId = plugin.TaskRunner.CurrentRunId,
         };
-        if (onh) QueueXagmanCapacityOnhRequest(xagmanCapacityRequest);
+        if (onh && xagmanTradeBatch is { RemainingReceiverSlots: int slots } batch
+            && (slots > 0 || batch.Remaining.All(item => item.ItemId == 1 || XagmanTradeBatchPlanner.IsCrystal(item.ItemId))))
+        {
+            xagmanCapacityRequest.FreeSlots = slots;
+            xagmanCapacityRequest.Known = true;
+            xagmanCapacityRequest.ReceivedUtc = DateTime.UtcNow;
+        }
+        else if (onh)
+        {
+            QueueXagmanCapacityOnhRequest(xagmanCapacityRequest);
+            if (xagmanTradeBatch != null) xagmanTradeBatch.LastOnhCapacityQuery = xagmanCapacityRequest;
+        }
         else PublishXagmanPresence();
         return true;
     }
@@ -326,7 +338,8 @@ public partial class SlaveWindow
         {
             var response = xagmanCapacityResponse;
             return response != null && XagmanTradeCapacityProtocol.MatchesIdentity(response.Local, local)
-                && XagmanTradeCapacityProtocol.IsFresh(DateTime.UtcNow, response.ObservedUtc, XagmanCapacitySenderHoldSeconds)
+                && XagmanTradeCapacityProtocol.IsFresh(DateTime.UtcNow,
+                    onhLastActivity > response.ObservedUtc ? onhLastActivity : response.ObservedUtc, XagmanCapacitySenderHoldSeconds)
                 && TryGetXagmanTradeCapacityOnhPeer(local, out var onhPeer)
                 && XagmanTradeCapacityProtocol.MatchesIdentity(response.Peer, onhPeer);
         }

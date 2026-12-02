@@ -18,6 +18,8 @@ internal sealed unsafe class InventoryShuttleNativeBinding
     private const string NovemberGameSha256 = "CEB4260B2574476ACF72E7B6105D0A4F8D1BD78B4E7CAB5D8115C453F2F39339";
     private const string NovemberClientStructsSha256 = "2D268F54FB6C75B511C349BA49B00E8D197C09FF64FF380ACABDCAE42A1F7D9B";
     private const string NovemberStableClientStructsSha256 = "28488F18AD05FDCD12373A83756EAB275C291B09C6AF061EF7F846AA06A36E29";
+    private const string November25GameSha256 = "7CD1FED8AC63EEF70C9E1B0F112527D05CEAE39A5DAD747FE1112C98A44E9BE6";
+    private const string November25ClientStructsSha256 = "2AAF96E82FB0E68F51CEDDB6A8EFC09C5F0F69B68E3CE647DE1B95ACBDFDE6D4";
     private readonly nint table, getter, callee;
     private readonly byte[] getterProof, calleeProof;
 
@@ -26,13 +28,14 @@ internal sealed unsafe class InventoryShuttleNativeBinding
 
     internal static bool IsSupportedPair(string gameHash, string clientStructsHash)
         => (gameHash == OctoberGameSha256 && IsOctoberClientStructs(clientStructsHash))
-            || (gameHash == NovemberGameSha256 && clientStructsHash is (NovemberClientStructsSha256 or NovemberStableClientStructsSha256));
+            || (gameHash == NovemberGameSha256 && clientStructsHash is (NovemberClientStructsSha256 or NovemberStableClientStructsSha256))
+            || (gameHash == November25GameSha256 && clientStructsHash == November25ClientStructsSha256);
 
     internal InventoryShuttleNativeBinding()
     {
         NearbyZoneNativeBinding.RequireFramework();
         var clientStructsHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(InventoryItem).Assembly.Location)));
-        if (!IsOctoberClientStructs(clientStructsHash) && clientStructsHash is not (NovemberClientStructsSha256 or NovemberStableClientStructsSha256))
+        if (!IsOctoberClientStructs(clientStructsHash) && clientStructsHash is not (NovemberClientStructsSha256 or NovemberStableClientStructsSha256 or November25ClientStructsSha256))
             throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("SAFD6D93F6029C3FB"), originalMessage => new InvalidOperationException(originalMessage));
         var module = Plugin.SigScanner.Module;
         var bytes = File.ReadAllBytes(module.FileName);
@@ -41,11 +44,12 @@ internal sealed unsafe class InventoryShuttleNativeBinding
             throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S9D81D4A2DBD2BCDE"), originalMessage => new InvalidOperationException(originalMessage));
         // These are complete constructor/vtable/slot contracts for this feature only.
         // Do not use the November identity to admit other guarded native consumers.
-        var november = gameHash == NovemberGameSha256;
-        var expectedMatch = november ? 0x868E29 : 0x868DB9;
-        var expectedTable = november ? 0x2198C28 : 0x2196788;
-        var expectedGetter = november ? 0x897C70 : 0x897C00;
-        var expectedCallee = november ? 0x897860 : 0x8977F0;
+        var (expectedMatch, expectedTable, expectedGetter, expectedCallee) = gameHash switch
+        {
+            November25GameSha256 => (0x86A2C9, 0x21A2CE8, 0x899110, 0x898D00),
+            NovemberGameSha256 => (0x868E29, 0x2198C28, 0x897C70, 0x897860),
+            _ => (0x868DB9, 0x2196788, 0x897C00, 0x8977F0),
+        };
         if (sizeof(InventoryItem) != 72
             || !HasExpectedFieldOffset(nameof(InventoryItem.VirtualTable), 0)
             || !HasExpectedFieldOffset(nameof(InventoryItem.IsSymbolic), 0xE)

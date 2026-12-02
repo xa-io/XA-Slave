@@ -458,7 +458,7 @@
     <comment>Source: XASlave/Windows/Tasks/XagmanPanel.cs</comment>
   </data>
   <data name="S04475D8DC1B8F0A7" xml:space="preserve">
-    <value>Mostra a posição na fila, o tempo decorrido e uma estimativa de chegada nas telas de fila compatíveis.</value>
+    <value>Nas visitas a outros mundos, também mostra o tempo de espera decorrido e uma estimativa do tempo restante.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S0457A3A147CD64EA" xml:space="preserve">
@@ -8756,7 +8756,7 @@ Aguarda até 30s se estiver em combate e envia /leaveDuty + confirma Sim.</value
     <comment>Source: XASlave/Services/ViewSingleItemPreview.cs</comment>
   </data>
   <data name="S4DDE4870AEE4F22C" xml:space="preserve">
-    <value>Mostra posição na fila e detalhes de previsão quando disponíveis.</value>
+    <value>Mostra sua posição na fila de visita a outros mundos e no Duty Finder.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S4DE4C17233F3D3A7" xml:space="preserve">
@@ -14754,7 +14754,7 @@ Esperado: {0}</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S825BF42D898C87C2" xml:space="preserve">
-    <value>Alternar `Exibir posição real na fila`.</value>
+    <value>Ativar ou desativar a fila de transferência entre mundos.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S8269058D9A02F0D0" xml:space="preserve">
@@ -18916,7 +18916,7 @@ Equivale a dfunc GetGCRank/GetFlamesGCRank/GetAddersGCRank/GetMaelstromGCRank</v
     <comment>Source: XASlave/Windows/Panels/PluginOperationsPanel.cs; XASlave/Windows/SlaveWindow.cs; core-translation-english.json</comment>
   </data>
   <data name="SA67487F2DBAEAB93" xml:space="preserve">
-    <value>Exibir posição real na fila</value>
+    <value>Fila de transferência entre mundos</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SA6771B5E4B120506" xml:space="preserve">
@@ -24771,7 +24771,7 @@ NamePlate pronto + PlayerAvailable + sem lançar magia + fora de combate.</value
     <comment>Source: XASlave/Windows/SlaveWindow.Debug.cs</comment>
   </data>
   <data name="SDADC2844CE20395E" xml:space="preserve">
-    <value>Expande as exibições de fila com informações de posição e tempo estimado.</value>
+    <value>Mostra sua posição na fila de visita a outros mundos e no Duty Finder.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SDADCF30D9C0B1F5C" xml:space="preserve">
@@ -30486,5 +30486,53 @@ e aciona o salvamento no XA Database após cada etapa de moradia.</value>
   </data>
   <data name="SD6E71305F0461061" xml:space="preserve">
     <value>Aguardando a próxima visita de abastecimento no jogo.</value>
+  </data>
+  <data name="S82E8C6DDC68951B0" xml:space="preserve">
+    <value>Novos espaços</value>
+  </data>
+  <data name="SA3C6DCDA40FB34A8" xml:space="preserve">
+    <value>Espaços restantes</value>
+  </data>
+  <data name="S9C1E28BBFC43E7DE" xml:space="preserve">
+    <value>Gil necessário</value>
+  </data>
+  <data name="SAA0E972FF9AAD6ED" xml:space="preserve">
+    <value>{0} espaços necessários / {1} livres</value>
+  </data>
+  <data name="S379B77C8ADF6657F" xml:space="preserve">
+    <value>Possível falta</value>
+  </data>
+  <data name="SE1D7DE25EB138E5A" xml:space="preserve">
+    <value>A estimativa inclui apenas o espaço medido nas pilhas incompletas.</value>
+  </data>
+  <data name="SCCA0017470F5C1EB" xml:space="preserve">
+    <value>Saldo de espaços: {0}. Adicione mais Tonys.</value>
+  </data>
+  <data name="S5DF890AA4BBADF4F" xml:space="preserve">
+    <value>Exporte a lista atualizada de Tonys e peça ao FO que a importe antes de iniciar.</value>
+  </data>
+  <data name="S7D29633825186C70" xml:space="preserve">
+    <value>O FO deve importar a lista de Tonys exportada mais recente.</value>
+  </data>
+  <data name="S9E20659593910F6C" xml:space="preserve">
+    <value>Fila de transferência entre mundos</value>
+  </data>
+  <data name="SB991A268D3CCC454" xml:space="preserve">
+    <value>Emblemas do Dalamud</value>
+  </data>
+  <data name="S215F67CE33117488" xml:space="preserve">
+    <value>Emblema de teste</value>
+  </data>
+  <data name="S59B98DBD3E47495C" xml:space="preserve">
+    <value>Doador da primeira campanha</value>
+  </data>
+  <data name="S5DF9ACDF780B2D97" xml:space="preserve">
+    <value>Selecione os emblemas que deseja exibir na sua tela de título.</value>
+  </data>
+  <data name="S0B1321847889713B" xml:space="preserve">
+    <value>Concedido por testar os emblemas.</value>
+  </data>
+  <data name="SCC4E44202F40F01F" xml:space="preserve">
+    <value>Concedido pela participação na primeira campanha de arrecadação para uma atualização.</value>
   </data>
 </root>

@@ -458,7 +458,7 @@
     <comment>Source: XASlave/Windows/Tasks/XagmanPanel.cs</comment>
   </data>
   <data name="S04475D8DC1B8F0A7" xml:space="preserve">
-    <value>Zeigt Warteschlangenposition, verstrichene Zeit und geschätzte Wartezeit in unterstützten Warteschlangenanzeigen.</value>
+    <value>Beim Weltenbesuch werden auch die bisherige Wartezeit und die geschätzte Restzeit angezeigt.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S0457A3A147CD64EA" xml:space="preserve">
@@ -8756,7 +8756,7 @@ Wartet im Kampf bis zu 30 s, sendet dann /leaveDuty und bestätigt Ja.</value>
     <comment>Source: XASlave/Services/ViewSingleItemPreview.cs</comment>
   </data>
   <data name="S4DDE4870AEE4F22C" xml:space="preserve">
-    <value>Zeigt Warteschlangenposition und geschätzte Wartezeit, wenn verfügbar.</value>
+    <value>Zeigt deinen Warteschlangenplatz beim Weltenbesuch und in der Inhaltssuche an.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S4DE4C17233F3D3A7" xml:space="preserve">
@@ -14754,7 +14754,7 @@ Erwartet: {0}</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="S825BF42D898C87C2" xml:space="preserve">
-    <value>`Tatsächliche Warteschlangenposition anzeigen` umschalten.</value>
+    <value>Warteschlange für den Weltenbesuch ein- oder ausschalten.</value>
     <comment>Source: XASlave/Windows/Panels/CommandsPanel.cs</comment>
   </data>
   <data name="S8269058D9A02F0D0" xml:space="preserve">
@@ -18916,7 +18916,7 @@ Entspricht dfunc GetGCRank/GetFlamesGCRank/GetAddersGCRank/GetMaelstromGCRank</v
     <comment>Source: XASlave/Windows/Panels/PluginOperationsPanel.cs; XASlave/Windows/SlaveWindow.cs; core-translation-english.json</comment>
   </data>
   <data name="SA67487F2DBAEAB93" xml:space="preserve">
-    <value>Tatsächliche Warteschlangenposition anzeigen</value>
+    <value>Warteschlange für den Weltenbesuch</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SA6771B5E4B120506" xml:space="preserve">
@@ -24771,7 +24771,7 @@ NamePlate bereit + PlayerAvailable + kein Zaubern + nicht im Kampf.</value>
     <comment>Source: XASlave/Windows/SlaveWindow.Debug.cs</comment>
   </data>
   <data name="SDADC2844CE20395E" xml:space="preserve">
-    <value>Erweitert Warteschlangenanzeigen um Position und geschätzte Ankunftszeit.</value>
+    <value>Zeigt deinen Warteschlangenplatz beim Weltenbesuch und in der Inhaltssuche an.</value>
     <comment>Source: XASlave/Windows/Panels/XAModsPanel.cs</comment>
   </data>
   <data name="SDADCF30D9C0B1F5C" xml:space="preserve">
@@ -30486,5 +30486,53 @@ Am besten erfolgt dies ab FG-Rang 6, damit Grundstücksgebote verfügbar sind.</
   </data>
   <data name="SD6E71305F0461061" xml:space="preserve">
     <value>Warte im Spiel auf die nächste Versorgung.</value>
+  </data>
+  <data name="S82E8C6DDC68951B0" xml:space="preserve">
+    <value>Neue Plätze</value>
+  </data>
+  <data name="SA3C6DCDA40FB34A8" xml:space="preserve">
+    <value>Freie Plätze</value>
+  </data>
+  <data name="S9C1E28BBFC43E7DE" xml:space="preserve">
+    <value>Gil-Bedarf</value>
+  </data>
+  <data name="SAA0E972FF9AAD6ED" xml:space="preserve">
+    <value>{0} Plätze benötigt / {1} frei</value>
+  </data>
+  <data name="S379B77C8ADF6657F" xml:space="preserve">
+    <value>Möglicher Engpass</value>
+  </data>
+  <data name="SE1D7DE25EB138E5A" xml:space="preserve">
+    <value>Die Schätzung berücksichtigt nur gemessenen Platz in Teilstapeln.</value>
+  </data>
+  <data name="SCCA0017470F5C1EB" xml:space="preserve">
+    <value>{0} Plätze benötigt. Weitere Tonys hinzufügen.</value>
+  </data>
+  <data name="S5DF890AA4BBADF4F" xml:space="preserve">
+    <value>Exportiere die aktualisierte Tony-Liste. Der FO muss sie vor dem Start importieren.</value>
+  </data>
+  <data name="S7D29633825186C70" xml:space="preserve">
+    <value>Der FO muss den neuesten Tony-Export importieren.</value>
+  </data>
+  <data name="S9E20659593910F6C" xml:space="preserve">
+    <value>Warteschlange für den Weltenbesuch</value>
+  </data>
+  <data name="SB991A268D3CCC454" xml:space="preserve">
+    <value>Dalamud-Abzeichen</value>
+  </data>
+  <data name="S215F67CE33117488" xml:space="preserve">
+    <value>Testabzeichen</value>
+  </data>
+  <data name="S59B98DBD3E47495C" xml:space="preserve">
+    <value>Spender der ersten Spendenaktion</value>
+  </data>
+  <data name="S5DF9ACDF780B2D97" xml:space="preserve">
+    <value>Wähle die Abzeichen aus, die auf deinem Titelbildschirm angezeigt werden sollen.</value>
+  </data>
+  <data name="S0B1321847889713B" xml:space="preserve">
+    <value>Für das Testen von Abzeichen verliehen.</value>
+  </data>
+  <data name="SCC4E44202F40F01F" xml:space="preserve">
+    <value>Für die Teilnahme an der ersten Patch-Spendenaktion verliehen.</value>
   </data>
 </root>

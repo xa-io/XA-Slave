@@ -23,6 +23,25 @@ public sealed class UpdatesWindow : Window
     {
         new VersionEntry
         {
+            Header = "v0.0.0.72 - 2026-12-02",
+            Lines =
+            [
+                "- Added Dalamud Badges to UI Mods. Toggle Test Badge and Fundraiser #1 Donor independently for a local title-screen display.",
+                "- Renamed Display Actual Queue Position to World Transfer Queue in Game Mods. It shows your position in World Visit and Duty Finder.",
+                "- Added Xagman Outside Network Helper forecasts. Re-export both rosters. The Franchise Owner list includes each owner's item rules and holdings. Tony can preview supply, collection capacity and shortages before starting.",
+                "- Updated ONH reservations. Tony reports free slots and gil room once. Matching owner requests use a short confirmation, and ordinary item trades reuse the available slot count.",
+                "- Updated the Tony forecast to show remaining bag slots after each owner and the exact deficit in red, such as -17 slots needed. After adding Tonys, re-export the Tony list and have the Franchise Owner import it.",
+                "- Updated the ONH forecast tables to show item counts, new slots, remaining space and gil needs. Matching partial stacks carry across owner visits, and Tony roster exports include measured stack space.",
+                "- Fixed ONH handoffs after a full wallet or a lost goodbye. Owners retry missing request rows. Wrong-role imports preserve the current roster, and runs require a usable partner. Gil forecasts carry deposits forward to later owners.",
+                "- Added free slots, partial-stack space, total gil and spendable gil after reserves to Tony roster exports. Owners forecast shortages before travel and check spendable gil on arrival. Owners skip unfunded gil, finish any item trades and return home. Gil-only visits end after Tony acknowledges the shortage.",
+                "- Updated ONH supply passes. Owners retain outstanding quantities across relogs. Tony can serve other owners before switching suppliers, then return to collection when needed.",
+                "- Updated ONH queues. Both clients show local progress and pending partners. Verified goodbyes remove finished owners, and partial visits keep outstanding work visible.",
+                "- Fixed ONH version mismatches. Both partners stop on a confirmed mismatch and show the loaded XA Slave and Dropbox versions in chat.",
+                "- Updated Auto Sort Items, Better Inventory Mover, Auto Restore Furniture and Inspect Outfit Try-on for Dalamud 15.0.4.2.",
+            ],
+        },
+        new VersionEntry
+        {
             Header = "v0.0.0.71 - 2026-11-27",
             Lines =
             [

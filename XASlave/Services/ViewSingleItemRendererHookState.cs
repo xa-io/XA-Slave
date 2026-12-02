@@ -27,14 +27,16 @@ internal static class ViewSingleItemRendererHookState
     private const string Reloaded422Beta29Sha256 = "1BB8F0B935BF58B4D51E148608518D89805DB59122F30D9AF440A7B505E976A3";
     private const string Dalamud15040Sha256 = "183A261F92AFFBE56E1D38376756E131815D0255EDAFC9496384D63EA69BEF93";
     private const string Reloaded422StableSha256 = "A73A3AF01C9E6FD49A978140CA872170316D3D3E1420A7F77F9672DB06AFD6D6";
+    private const string Dalamud15042Sha256 = "45A28993F4E7DB5CFE1A2040806FCABE1B473F76F6920829AB260FA90395A041";
+    private const string Reloaded15042Sha256 = "5154EFAA0096F1E6C4B40AC5D46C24C4D2FC4CE64BC31F66EEBF32A9C7FAA86E";
 
     private static Type Manager => typeof(IDalamudHook).Assembly.GetType("Dalamud.Hooking.Internal.HookManager")
         ?? throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S3AE573BF0C96C5BF"), originalMessageText => new InvalidOperationException(originalMessageText));
 
-    internal static Lock GetSyncRoot()
+    internal static Lock GetSyncRoot(ViewSingleItemNativeContract contract)
     {
         var assembly = typeof(IDalamudHook).Assembly;
-        if (!IsSupportedBackendPair(
+        if (!IsSupportedBackendPair(contract.GameBuild,
                 Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(assembly.Location))),
                 Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(Reloaded.Hooks.ReloadedHooks).Assembly.Location)))))
             throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S1B916DD686A02912"), originalMessageText => new InvalidOperationException(originalMessageText));
@@ -44,8 +46,10 @@ internal static class ViewSingleItemRendererHookState
 
     // Each pair has matching emitted hook/loader metadata and backend bodies.
     // Do not combine independently admitted host and backend artifacts.
-    internal static bool IsSupportedBackendPair(string dalamudSha256, string reloadedSha256)
+    internal static bool IsSupportedBackendPair(string gameBuild, string dalamudSha256, string reloadedSha256)
     {
+        if (gameBuild == ViewSingleItemNativeContract.November25GameBuild)
+            return dalamudSha256 == Dalamud15042Sha256 && reloadedSha256 == Reloaded15042Sha256;
         return (dalamudSha256 == SupportedDalamudSha256 && reloadedSha256 == SupportedReloadedSha256)
             || (dalamudSha256 == Dalamud15037Sha256 && reloadedSha256 == Reloaded15037Sha256)
             || (dalamudSha256 == Dalamud15038Sha256 && reloadedSha256 == Reloaded15038Sha256)
