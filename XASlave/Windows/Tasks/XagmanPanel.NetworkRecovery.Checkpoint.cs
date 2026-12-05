@@ -406,7 +406,8 @@ public partial class SlaveWindow
     private void ResetXagmanNetworkTransientTimers()
     {
         var now = DateTime.UtcNow;
-        xagmanSupplyBarrierSinceUtc = xagmanSupplyRecallSinceUtc = xagmanSupplyMissingPeerSinceUtc = DateTime.MinValue;
+        xagmanSupplyBarrierSinceUtc = xagmanSupplyRecallSinceUtc = DateTime.MinValue;
+        xagmanMissingSupplyOwners.Clear();
         xagmanSupplyInitialCohortSinceUtc = xagmanSupplyUnboundCohortSinceUtc = xagmanOwnerSupplyBindSinceUtc = DateTime.MinValue;
         xagmanSupplyInventoryUnreadableSinceUtc = xagmanSupplyInventoryCachedAtUtc = DateTime.MinValue;
         xagmanSupplyInventoryCachedCharacter = string.Empty;

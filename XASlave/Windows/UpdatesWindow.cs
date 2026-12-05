@@ -23,6 +23,16 @@ public sealed class UpdatesWindow : Window
     {
         new VersionEntry
         {
+            Header = "v0.0.0.73 - 2026-12-05",
+            Lines =
+            [
+                "- Tony waits up to 60 seconds for a missing Franchise Owner client to report back. If it stays offline, Tony skips it for the rest of the run and uses the remaining owners' timing reports for the ETA. The skipped client's unfinished work stays incomplete.",
+                "- Updated Xagman so you can change Logout, Kill Game or Enable AR Multi Mode while a connected run is in progress. Each client uses its latest selection when completion actions begin.",
+                "- Fixed connected Xagman supply handoffs. Tony gives the called owner time to confirm the trade pairing again after restarting its visit and keeps unfinished requests when the handoff expires.",
+            ],
+        },
+        new VersionEntry
+        {
             Header = "v0.0.0.72 - 2026-12-02",
             Lines =
             [

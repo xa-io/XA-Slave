@@ -87,7 +87,8 @@ public partial class SlaveWindow
     private void RememberXagmanNetworkParticipants(IEnumerable<XagmanPeerPresence> peers)
     {
         if (IsXagmanNetworkRecoveryHolding || xagmanActiveRole != XagmanRole.Tony) return;
-        foreach (var peer in peers.Where(p => p.Role == XagmanRole.FranchiseOwner && !IsXagmanOwnerClientCompleted(p.InstanceId)))
+        foreach (var peer in peers.Where(p => p.Role == XagmanRole.FranchiseOwner && !IsXagmanOwnerClientCompleted(p.InstanceId)
+                     && !xagmanDroppedSupplyOwners.Contains(p.InstanceId)))
             xagmanNetworkParticipants.Add(peer.InstanceId);
     }
 

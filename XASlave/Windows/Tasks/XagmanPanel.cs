@@ -136,6 +136,7 @@ public partial class SlaveWindow
     private DateTime xagmanTonyNoConnectedOwnerPeersSinceUtc = DateTime.MinValue;
     private DateTime xagmanLastPresencePublishUtc = DateTime.MinValue;
     private DateTime xagmanLastTonyActionAtUtc = DateTime.MinValue;
+    private readonly Dictionary<(string Scope, string Owner, string Instance), DateTime> xagmanSupplyRetryAfter = new();
     private string xagmanTonyApproachWaitPartnerKey = string.Empty;
     private DateTime xagmanTonyApproachWaitStartedAtUtc = DateTime.MinValue;
     private DateTime xagmanRecentFcReturnAtUtc = DateTime.MinValue;
@@ -1912,9 +1913,9 @@ public partial class SlaveWindow
             acknowledgements.Add(peer.InstanceId);
         }
 
-        xagmanPhaseTotalCharacters = xagmanExpectedFranchiseOwnerInstanceIds.Count;
+        xagmanPhaseTotalCharacters = GetXagmanExpectedParticipatingOwners().Count();
         xagmanPhaseResolvedCharacters = acknowledgements.Count(instanceId =>
-            xagmanExpectedFranchiseOwnerInstanceIds.Contains(instanceId));
+            xagmanExpectedFranchiseOwnerInstanceIds.Contains(instanceId) && !xagmanDroppedSupplyOwners.Contains(instanceId));
     }
 
     private bool AreAllExpectedXagmanFranchiseOwnersAcknowledged(XagmanRunPhase phase)
@@ -1924,8 +1925,8 @@ public partial class SlaveWindow
         var acknowledgements = phase == XagmanRunPhase.Collection
             ? xagmanCollectionPhaseAcknowledgedInstanceIds
             : xagmanRestockPhaseAcknowledgedInstanceIds;
-        return xagmanExpectedFranchiseOwnerInstanceIds.Count > 0
-            && xagmanExpectedFranchiseOwnerInstanceIds.All(acknowledgements.Contains);
+        return GetXagmanExpectedParticipatingOwners().Count() > 0
+            && GetXagmanExpectedParticipatingOwners().All(acknowledgements.Contains);
     }
 
     private void UpdateXagmanCollectionFirstBarrierStatus(XagmanRunPhase phase)
@@ -1934,14 +1935,14 @@ public partial class SlaveWindow
         var acknowledgements = phase == XagmanRunPhase.Collection
             ? xagmanCollectionPhaseAcknowledgedInstanceIds
             : xagmanRestockPhaseAcknowledgedInstanceIds;
-        var missing = xagmanExpectedFranchiseOwnerInstanceIds
+        var missing = GetXagmanExpectedParticipatingOwners()
             .Where(instanceId => !acknowledgements.Contains(instanceId))
             .OrderBy(instanceId => instanceId, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        var completed = xagmanExpectedFranchiseOwnerInstanceIds.Count - missing.Count;
+        var completed = GetXagmanExpectedParticipatingOwners().Count() - missing.Count;
         var phaseLabel = (phase == XagmanRunPhase.Collection ? global::XASlave.Localization.UiMessage.Key("SFA7496E4AE840306") : global::XASlave.Localization.UiMessage.Key("SEEEBB883F0F725C1"));
         xagmanStatus = XagmanStatus.Paused;
-        xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage, (missing.Count == 0 ? global::XASlave.Localization.UiMessage.Format("SF99A79414935164E", phaseLabel) : global::XASlave.Localization.UiMessage.Format("SC4DC52EE8062697D", phaseLabel, completed, xagmanExpectedFranchiseOwnerInstanceIds.Count)));
+        xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage, (missing.Count == 0 ? global::XASlave.Localization.UiMessage.Format("SF99A79414935164E", phaseLabel) : global::XASlave.Localization.UiMessage.Format("SC4DC52EE8062697D", phaseLabel, completed, GetXagmanExpectedParticipatingOwners().Count())));
 
         var availableExpectedIds = plugin.XagmanPeers.Peers
             .Where(peer => peer.Role == XagmanRole.FranchiseOwner)
@@ -2013,7 +2014,7 @@ public partial class SlaveWindow
 
         xagmanRunPhase = XagmanRunPhase.Restock;
         xagmanPhaseComplete = false;
-        xagmanPhaseTotalCharacters = xagmanExpectedFranchiseOwnerInstanceIds.Count;
+        xagmanPhaseTotalCharacters = GetXagmanExpectedParticipatingOwners().Count();
         xagmanPhaseResolvedCharacters = 0;
         xagmanCollectionBarrierStartedAtUtc = DateTime.UtcNow;
         xagmanMissingCohortPeerSinceUtc = DateTime.MinValue;
@@ -2041,7 +2042,7 @@ public partial class SlaveWindow
         ClearXagmanPriorityTradeCapacityForecastBaseline();
         InitXagmanSweepState(xagmanTonyRunPlan);
         plugin.TaskRunner.AddLog(
-            $"Xagman: all {xagmanExpectedFranchiseOwnerInstanceIds.Count} expected FO client(s) completed collection; starting the second full Tony sweep for restock.");
+            $"Xagman: all {xagmanPhaseTotalCharacters} participating FO client(s) completed collection; starting the second full Tony sweep for restock.");
 
         if (xagmanTonyRunPlan.Count == 0)
         {
@@ -3865,7 +3866,7 @@ public partial class SlaveWindow
                 await RunXagmanPeerUiActionAsync(() =>
                 {
                     if (IsCurrentStartAttempt()) xagmanSupplyOwnerCohort.UnionWith(
-                        franchisePeers.Select(peer => peer.InstanceId));
+                        franchisePeers.Select(peer => peer.InstanceId).Where(id => !xagmanDroppedSupplyOwners.Contains(id)));
                 }).ConfigureAwait(false);
             }
             await RunXagmanPeerUiActionAsync(() =>
@@ -4056,6 +4057,7 @@ public partial class SlaveWindow
                 .OrderBy(instanceId => instanceId, StringComparer.OrdinalIgnoreCase)
                 .ToList()
             : new List<string>();
+        var requiredCompletionOwners = completionExpectedOwners.Where(id => !xagmanDroppedSupplyOwners.Contains(id)).ToList();
         // Snapshot on the game thread before awaits. Early departures retain their place
         // in the immutable cohort; their acknowledged local result satisfies delivery.
         var completedOwnerIds = xagmanCompletedOwnerClients.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -4063,7 +4065,7 @@ public partial class SlaveWindow
             && xagmanSupplyOwnerCohort.All(completedOwnerIds.Contains);
         try
         {
-            if (coordinatedCompletion ? completionExpectedOwners.Count > 0 && completionExpectedOwners.All(completedOwnerIds.Contains)
+            if (coordinatedCompletion ? completionExpectedOwners.Count > 0 && requiredCompletionOwners.All(completedOwnerIds.Contains)
                 : allSupplyOwnersCompleted)
                 return true;
             if (!await EnsureXagmanPeerCommandChannelAsync("completion").ConfigureAwait(false))
@@ -4120,10 +4122,10 @@ public partial class SlaveWindow
                     acknowledgedOwners.Add(peer.InstanceId);
                 }
 
-                if (completionExpectedOwners.All(acknowledgedOwners.Contains))
+                if (requiredCompletionOwners.All(acknowledgedOwners.Contains))
                 {
                     await AddXagmanPeerLogAsync(
-                        $"Xagman: every frozen FO client acknowledged scoped completion for run {completionRunId}.").ConfigureAwait(false);
+                        $"Xagman: every remaining FO client acknowledged scoped completion for run {completionRunId}.").ConfigureAwait(false);
                     return true;
                 }
 
@@ -4143,7 +4145,7 @@ public partial class SlaveWindow
                     if (broadcastAttempt == 1)
                     {
                         await AddXagmanPeerLogAsync(
-                            $"Xagman: sent scoped completion for run {completionRunId}; waiting for {completionExpectedOwners.Count} frozen FO acknowledgement(s).").ConfigureAwait(false);
+                            $"Xagman: sent scoped completion for run {completionRunId}; waiting for {requiredCompletionOwners.Count} participating FO acknowledgement(s).").ConfigureAwait(false);
                     }
                     else if (!sent)
                     {
@@ -4157,12 +4159,12 @@ public partial class SlaveWindow
                 await System.Threading.Tasks.Task.Delay(250).ConfigureAwait(false);
             }
 
-            var missingOwners = completionExpectedOwners
+            var missingOwners = requiredCompletionOwners
                 .Where(instanceId => !acknowledgedOwners.Contains(instanceId))
                 .OrderBy(instanceId => instanceId, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             await AddXagmanPeerLogAsync(
-                $"Xagman: scoped completion failed closed after {XagmanCompletionAckTimeoutSeconds:0} seconds; {missingOwners.Count} frozen FO client(s) did not acknowledge: {string.Join(", ", missingOwners)}. Tony will remain connected in Error until explicitly stopped.").ConfigureAwait(false);
+                $"Xagman: scoped completion failed closed after {XagmanCompletionAckTimeoutSeconds:0} seconds; {missingOwners.Count} participating FO client(s) did not acknowledge: {string.Join(", ", missingOwners)}. Tony will remain connected in Error until explicitly stopped.").ConfigureAwait(false);
             return false;
         }
         catch (Exception ex)
@@ -6067,8 +6069,11 @@ public partial class SlaveWindow
         xagmanOwnerCurrentCharacterIndex = startIndex;
         if (!startSignalReceived)
             xagmanPreferredTonyCharacter = string.Empty;
-        xagmanActiveTradePartner = string.Empty;
-        xagmanActiveTradePartnerInstanceId = string.Empty;
+        if (!resumeFromStandby || !HasXagmanCurrentRecall(xagmanActiveCharacter))
+        {
+            xagmanActiveTradePartner = string.Empty;
+            xagmanActiveTradePartnerInstanceId = string.Empty;
+        }
         xagmanObservedDropboxBusy = false;
         xagmanOwnerStandbyPending = false;
         xagmanOwnerStandbyTonyCharacter = string.Empty;
@@ -6120,6 +6125,7 @@ public partial class SlaveWindow
     {
         if (!value)
         {
+            xagmanSupplyRetryAfter.Clear();
             StopXagmanCustomMeetingMovement();
             if (xagmanRunning && (xagmanMiniSnapshot.Running || !xagmanMiniSnapshot.HasRun))
                 UpdateXagmanMiniSnapshot(true);
@@ -6628,13 +6634,15 @@ public partial class SlaveWindow
         plugin.TaskRunner.AddLog($"Xagman: finalized local shutdown after {reason}.");
     }
 
-    private void AddXagmanTradeSafetyCompletionStep(
+    private void AddXagmanCompletionSteps(
         List<TaskStep> steps,
         TaskRunner runner,
         string contextLabel,
-        bool expectLogoutOrExit,
+        bool forceLogout = false,
+        bool alreadyAtMenu = false,
+        SysAction? onFailure = null,
         bool allowAutoClean = true,
-        Func<bool>? skipAutoClean = null)
+        Func<bool>? skipActions = null)
     {
         steps.Add(new TaskStep
         {
@@ -6653,7 +6661,6 @@ public partial class SlaveWindow
 
                 // The explicit completion action may now hand character rotation back to AR.
                 xagmanArMultiGuardActive = false;
-                xagmanExpectedLogout = expectLogoutOrExit;
             },
             IsComplete = () => true,
             TimeoutSec = 1f,
@@ -6662,8 +6669,29 @@ public partial class SlaveWindow
         {
             NameMessage = global::XASlave.Localization.UiMessage.Key("S7A6A9E948F61245C"),
             ShouldSkip = () => !allowAutoClean || !plugin.Configuration.XagmanAutoCleanQueueList
-                || xagmanOwnerStandbyPending || xagmanStatus == XagmanStatus.Error || (skipAutoClean?.Invoke() ?? false),
+                || xagmanOwnerStandbyPending || xagmanStatus == XagmanStatus.Error || (skipActions?.Invoke() ?? false),
             OnEnter = AutoCleanXagmanQueueResults,
+            IsComplete = () => true,
+            TimeoutSec = 1f,
+        });
+        // Read the saved choice once, after cleanup. A later edit must not switch
+        // actions halfway through a logout confirmation or kill-game request.
+        steps.Add(new TaskStep
+        {
+            NameMessage = global::XASlave.Localization.UiMessage.Key("S9FB365AACE6A8E0D"),
+            ShouldSkip = skipActions,
+            OnEnter = () =>
+            {
+                var cfg = plugin.Configuration;
+                var logout = forceLogout || (!alreadyAtMenu && cfg.XagmanLogoutOnComplete);
+                var killGame = !forceLogout && cfg.XagmanKillGameOnComplete;
+                var enableMulti = !forceLogout && cfg.XagmanEnableArMultiOnComplete;
+                xagmanExpectedLogout = MonthlyReloggerTask.ShouldKeepLogoutCancelSuppressed(logout, killGame);
+                runner.SuppressLogoutCancel = xagmanExpectedLogout;
+                var actions = new List<TaskStep>();
+                MonthlyReloggerTask.AddSharedCompletionSteps(actions, runner, logout, killGame, enableMulti, onFailure);
+                runner.AppendSteps(actions);
+            },
             IsComplete = () => true,
             TimeoutSec = 1f,
         });
@@ -7085,13 +7113,8 @@ public partial class SlaveWindow
                 },
                 expectCrossDataCenterLogout: true);
         }
-        AddXagmanTradeSafetyCompletionStep(
-            steps,
-            runner,
-            "failure recall completion",
-            MonthlyReloggerTask.ShouldKeepLogoutCancelSuppressed(forceLogout || cfg.XagmanLogoutOnComplete, !forceLogout && cfg.XagmanKillGameOnComplete),
-            allowAutoClean: false);
-        MonthlyReloggerTask.AddSharedCompletionSteps(steps, runner, forceLogout || cfg.XagmanLogoutOnComplete, !forceLogout && cfg.XagmanKillGameOnComplete, !forceLogout && cfg.XagmanEnableArMultiOnComplete);
+        AddXagmanCompletionSteps(steps, runner, "failure recall completion",
+            forceLogout: forceLogout, allowAutoClean: false);
         plugin.TaskRunner.Start(global::XASlave.Localization.UiMessage.Key("S0A1690A11A18319C"), steps, onFinished: () => FinalizeXagmanLocalShutdown(shutdownContext), onLog: message => Plugin.Log.Information($"[TaskLogs] {message}"), preserveRunHistory: true);
     }
 
@@ -7202,12 +7225,8 @@ public partial class SlaveWindow
             IsComplete = () => true,
             TimeoutSec = 1f,
         });
-        AddXagmanTradeSafetyCompletionStep(
-            steps,
-            runner,
-            "Franchise Owner peer completion",
-            MonthlyReloggerTask.ShouldKeepLogoutCancelSuppressed(cfg.XagmanLogoutOnComplete && !alreadyAtMenu, cfg.XagmanKillGameOnComplete));
-        MonthlyReloggerTask.AddSharedCompletionSteps(steps, runner, cfg.XagmanLogoutOnComplete && !alreadyAtMenu, cfg.XagmanKillGameOnComplete, cfg.XagmanEnableArMultiOnComplete, MarkXagmanCompletionWarning);
+        AddXagmanCompletionSteps(steps, runner, "Franchise Owner peer completion",
+            alreadyAtMenu: alreadyAtMenu, onFailure: MarkXagmanCompletionWarning);
         plugin.TaskRunner.Start(global::XASlave.Localization.UiMessage.Key("S0A1690A11A18319C"), steps,
             onFinished: () => FinalizeXagmanLocalShutdown("Franchise Owner peer completion", closeMiniOnSuccess: HasXagmanCompletedOwnerPlan()),
             onLog: message => Plugin.Log.Information($"[TaskLogs] {message}"), preserveRunHistory: true);
@@ -8172,8 +8191,11 @@ public partial class SlaveWindow
                         TryBindXagmanFranchiseTonyForMeetup();
                     if (!resumingStandbyOwner)
                         xagmanQueueRequestedAtUtc = DateTime.MinValue;
-                    xagmanActiveTradePartner = string.Empty;
-                    xagmanActiveTradePartnerInstanceId = string.Empty;
+                    if (!resumingStandbyOwner || !HasXagmanCurrentRecall(charName))
+                    {
+                        xagmanActiveTradePartner = string.Empty;
+                        xagmanActiveTradePartnerInstanceId = string.Empty;
+                    }
                     xagmanObservedDropboxBusy = false;
                     xagmanTradeQuantitySnapshot.Clear();
                     ownerCollectionRetryRequested = false;
@@ -9107,12 +9129,9 @@ public partial class SlaveWindow
             TimeoutSec = 1f,
         });
         AddXagmanCompletionDatabasePullStep(steps, () => xagmanOwnerStandbyPending || xagmanStatus != XagmanStatus.Completed);
-        AddXagmanTradeSafetyCompletionStep(
-            steps,
-            runner,
-            "Franchise Owner completion",
-            MonthlyReloggerTask.ShouldKeepLogoutCancelSuppressed(cfg.XagmanLogoutOnComplete, cfg.XagmanKillGameOnComplete));
-        MonthlyReloggerTask.AddSharedCompletionSteps(steps, runner, cfg.XagmanLogoutOnComplete, cfg.XagmanKillGameOnComplete, cfg.XagmanEnableArMultiOnComplete, MarkXagmanCompletionWarning);
+        AddXagmanCompletionSteps(steps, runner, "Franchise Owner completion",
+            onFailure: MarkXagmanCompletionWarning,
+            skipActions: () => xagmanOwnerStandbyPending || xagmanStatus != XagmanStatus.Completed);
         return steps;
     }
 
@@ -10995,9 +11014,14 @@ public partial class SlaveWindow
         }
         MeasureFrameworkUpdateStep("Xagman.ProcessPendingMatchSelection", ProcessXagmanPendingMatchSelection);
         MeasureFrameworkUpdateStep("Xagman.UpdateTradeCapacityForecast", UpdateXagmanTradeCapacityForecast);
-        var capacityRecoveryOwnsTick = xagmanRunning && !plugin.Configuration.XagmanOutsideNetworkHelper
+        var waitingForOwners = xagmanRunning && xagmanActiveRole == XagmanRole.Tony
+            && !plugin.Configuration.XagmanOutsideNetworkHelper && !plugin.TaskRunner.IsRunning
+            && xagmanStatus != XagmanStatus.Error && !IsXagmanTradeCapacitySenderActive()
+            && !plugin.IpcClient.DropboxIsBusy() && !AddonHelper.IsAddonVisible("Trade")
+            && HoldForMissingXagmanSupplyOwners();
+        var capacityRecoveryOwnsTick = !waitingForOwners && xagmanRunning && !plugin.Configuration.XagmanOutsideNetworkHelper
             && UpdateXagmanCapacityRecovery();
-        if (capacityRecoveryOwnsTick)
+        if (waitingForOwners || capacityRecoveryOwnsTick)
         {
             // Recovery keeps publishing scoped progress while normal task dispatch is held.
         }
@@ -11029,6 +11053,18 @@ public partial class SlaveWindow
         MeasureFrameworkUpdateStep("Xagman.UpdatePriorityTaskExternalStatus", UpdatePriorityTaskExternalStatus);
         totalStopwatch.Stop();
         LogFrameworkUpdateStepDuration("Xagman.UpdateXagmanFrameworkTick", totalStopwatch.Elapsed.TotalMilliseconds);
+    }
+
+    private bool HasXagmanCurrentRecall(string owner)
+    {
+        if (!IsXagmanCurrentLocalCharacter(owner)) return false;
+        var tony = GetXagmanCallingTonyPeer(owner);
+        return tony != null && tony.InstanceId == xagmanActiveTradePartnerInstanceId
+            && tony.ActiveCharacter.Equals(xagmanActiveTradePartner, StringComparison.OrdinalIgnoreCase)
+            && !tony.RecoverySuspended && tony.RecoverySessionId == xagmanNetworkSession
+            && tony.RecoveryEpoch == xagmanNetworkEpoch
+            && tony.CollectionFirstEnabled == IsXagmanCollectionFirstRunActive()
+            && (!IsXagmanSupplyCycleActive() || tony.SupplyPassId == xagmanOwnerSupplyPassId);
     }
 
     private bool TryResumeXagmanOwnerStandbyFromCallingTony()
@@ -11409,7 +11445,9 @@ public partial class SlaveWindow
             xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage, global::XASlave.Localization.UiMessage.Format("SA4DAFB67A8EB6D73", xagmanActiveCharacter, xagmanActiveTradePartner));
             return;
         }
-        var inFlightOwner = GetXagmanInFlightOwnerForTony(xagmanActiveCharacter);
+        var inFlightOwners = GetXagmanTradeTurnPeersForTony(xagmanActiveCharacter)
+            .Where(peer => peer.Status is XagmanStatus.Called or XagmanStatus.Trading).ToList();
+        var inFlightOwner = inFlightOwners.FirstOrDefault(CanDispatchXagmanSupplyOwner);
         if (inFlightOwner != null)
         {
             var inFlightRequestedItems = inFlightOwner.RequestedItems == null
@@ -11450,6 +11488,8 @@ public partial class SlaveWindow
             xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage, global::XASlave.Localization.UiMessage.Format("SE10D8A0AF9072F17", xagmanActiveCharacter, inFlightOwner.ActiveCharacter));
             return;
         }
+        // A cooling-down owner still counts as unfinished for the regional sweep.
+        if (queue.Count == 0 && inFlightOwners.Count > 0) return;
         if (queue.Count == 0)
         {
             if (!xagmanServerMatchingActive && TryAdvanceXagmanSupplyCycle()) return;
@@ -11518,7 +11558,8 @@ public partial class SlaveWindow
             xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage, global::XASlave.Localization.UiMessage.Format("SC14A65FF9BEBC9C0", xagmanActiveCharacter));
             return;
         }
-        var next = queue[0];
+        var next = queue.FirstOrDefault(CanDispatchXagmanSupplyOwner);
+        if (next == null) return;
         var requestedItems = next.RequestedItems == null
             ? new List<XagmanTradeRequestEntry>()
             : CloneXagmanTradeRequests(next.RequestedItems);
@@ -11657,6 +11698,7 @@ public partial class SlaveWindow
         if (!xagmanRunning || xagmanActiveRole != XagmanRole.Tony || plugin.TaskRunner.IsRunning)
             return;
         if (HoldXagmanFinalCompletionDelivery()) return;
+        completedWithWarnings |= xagmanDroppedSupplyOwners.Count > 0;
         var cfg = plugin.Configuration;
         var runner = plugin.TaskRunner;
         var tonyCharacter = xagmanActiveCharacter;
@@ -11749,7 +11791,9 @@ public partial class SlaveWindow
                 {
                     if (capacityCompletion && !string.IsNullOrWhiteSpace(xagmanCapacityWarningReason))
                         runner.AddLog($"Xagman: completion warning: {xagmanCapacityWarningReason}");
-                    if (warningLines.Count == 0)
+                    if (xagmanDroppedSupplyOwners.Count > 0)
+                        runner.AddLog($"Xagman: completion warning: dropped owner clients: {string.Join(", ", xagmanDroppedSupplyOwners.OrderBy(id => id))}.");
+                    if (warningLines.Count == 0 && xagmanDroppedSupplyOwners.Count == 0)
                     {
                         runner.AddLog("Xagman: completion warning: Tony capacity cleanup finished with unresolved work, but no detailed owner summary was available.");
                     }
@@ -11820,43 +11864,9 @@ public partial class SlaveWindow
             IsComplete = () => true,
             TimeoutSec = 1f,
         });
-        AddXagmanTradeSafetyCompletionStep(
-            steps,
-            runner,
-            "Tony completion",
-            MonthlyReloggerTask.ShouldKeepLogoutCancelSuppressed(cfg.XagmanLogoutOnComplete, cfg.XagmanKillGameOnComplete),
-            skipAutoClean: () => coordinatedCompletion && peerCompletionDeliveryFailed);
-        steps.Add(new TaskStep
-        {
-            NameMessage = global::XASlave.Localization.UiMessage.Key("SFB33FCBE6149FA37"),
-            ShouldSkip = () => !coordinatedCompletion || !peerCompletionDeliveryFailed,
-            OnEnter = () => xagmanExpectedLogout = false,
-            IsComplete = () => true,
-            TimeoutSec = 1f,
-        });
-        if (coordinatedCompletion)
-        {
-            var sharedCompletionSteps = new List<TaskStep>();
-            MonthlyReloggerTask.AddSharedCompletionSteps(
-                sharedCompletionSteps,
-                runner,
-                cfg.XagmanLogoutOnComplete,
-                cfg.XagmanKillGameOnComplete,
-                cfg.XagmanEnableArMultiOnComplete,
-                MarkXagmanCompletionWarning);
-            steps.AddRange(sharedCompletionSteps.Select(step =>
-                MonthlyReloggerTask.WithSkip(step, () => peerCompletionDeliveryFailed)));
-        }
-        else
-        {
-            MonthlyReloggerTask.AddSharedCompletionSteps(
-                steps,
-                runner,
-                cfg.XagmanLogoutOnComplete,
-                cfg.XagmanKillGameOnComplete,
-                cfg.XagmanEnableArMultiOnComplete,
-                MarkXagmanCompletionWarning);
-        }
+        AddXagmanCompletionSteps(steps, runner, "Tony completion",
+            onFailure: MarkXagmanCompletionWarning,
+            skipActions: () => coordinatedCompletion && peerCompletionDeliveryFailed);
         plugin.TaskRunner.Start(
             global::XASlave.Localization.UiMessage.Key("S0A1690A11A18319C"),
             steps,
@@ -11922,9 +11932,10 @@ public partial class SlaveWindow
                 ? partnerName
                 : currentPartnerName;
         }
+        var supplyReleased = false;
         bool ShouldSkipTonyTradeFlow()
         {
-            return !xagmanRunning
+            return supplyReleased || !xagmanRunning
                 || xagmanActiveRole != XagmanRole.Tony
                 || string.IsNullOrWhiteSpace(xagmanActiveTradePartner)
                 || xagmanStatus == XagmanStatus.Error;
@@ -12014,6 +12025,133 @@ public partial class SlaveWindow
             return false;
         }
         ResetXagmanTonyApproachWait();
+        var supplyOwner = xagmanActiveTradePartner;
+        var supplyInstance = xagmanActiveTradePartnerInstanceId;
+        var supplyScope = GetXagmanTradeCapacityScope();
+        var supplyTony = xagmanActiveCharacter;
+        var supplyPending = false;
+        var selectionPrepared = false;
+        object? supplyProvider = null;
+        var closedContext = global::XASlave.Localization.UiMessage.Format("S529C70F39D9E4853", partnerName);
+        if (usingSupplyRequests && !TrySetXagmanDropboxAutoAcceptOrStop(false, closedContext)) return false;
+
+        bool StopSupplyPreparation(string reason)
+        {
+            StopXagmanTask();
+            HaltXagmanCapacityTrade(reason, haltOwningTask: false);
+            return false;
+        }
+
+        if (usingSupplyRequests && !plugin.DropboxQueue.TryCaptureXagmanProviderIdentity(out supplyProvider, out var providerFailure))
+            return StopSupplyPreparation(providerFailure);
+
+        bool ClearSupplySelection()
+        {
+            // Replace verifies that the provider is idle, no physical offer is pending,
+            // the Trade window is closed and the resulting selection reads back empty.
+            if (!plugin.DropboxQueue.IsXagmanProviderIdentityCurrent(supplyProvider!, out var failure)
+                || !plugin.DropboxQueue.TryReplaceXagmanQueue(Array.Empty<XagmanTradeBatchItem>(), out failure))
+                return StopSupplyPreparation(failure);
+            CancelXagmanTradeBatch();
+            selectionPrepared = false;
+            return true;
+        }
+
+        void ReleaseSupplyAttempt(bool timedOut)
+        {
+            supplyReleased = true;
+            if (!xagmanRunning || !ClearSupplySelection()) return;
+            if (timedOut)
+                xagmanSupplyRetryAfter[(supplyScope, supplyOwner, supplyInstance)] = DateTime.UtcNow.AddSeconds(15);
+            if (xagmanActiveTradePartner == supplyOwner && xagmanActiveTradePartnerInstanceId == supplyInstance)
+            {
+                xagmanActiveTradePartner = string.Empty;
+                xagmanActiveTradePartnerInstanceId = string.Empty;
+                xagmanStatus = XagmanStatus.AtMeetSpot;
+                xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage,
+                    global::XASlave.Localization.UiMessage.Format("SC14A65FF9BEBC9C0", xagmanActiveCharacter));
+            }
+            ClearXagmanFocusTarget();
+            xagmanObservedDropboxBusy = false;
+            xagmanLastTonyActionAtUtc = DateTime.UtcNow;
+            runner.AddLog($"Xagman: released the unstarted supply offer for {supplyOwner} ({(timedOut ? "pair wait expired" : "owner, scope or request changed")}); returning to dispatch.");
+            PublishXagmanPresence();
+        }
+
+        bool ValidateSupplyWrite(XagmanPeerPresence? peer)
+        {
+            if (xagmanActiveCharacter != supplyTony || xagmanActiveTradePartner != supplyOwner
+                || xagmanActiveTradePartnerInstanceId != supplyInstance || GetXagmanTradeCapacityScope() != supplyScope)
+            {
+                ReleaseSupplyAttempt(false);
+                return false;
+            }
+            if (peer == null || peer.Status is not (XagmanStatus.Called or XagmanStatus.Trading))
+            {
+                if (!supplyPending)
+                    runner.AddLog($"Xagman: waiting for {supplyOwner} to confirm the supply handoff before opening an offer.");
+                supplyPending = true;
+                if (selectionPrepared) ClearSupplySelection();
+                return false;
+            }
+            supplyPending = false;
+            if (peer.RequestedItems == null || !AreXagmanTradeRequestListsEquivalent(capturedOwnerRequests, peer.RequestedItems))
+            {
+                ReleaseSupplyAttempt(false);
+                return false;
+            }
+            if (usingGreenValueRequests && !TryValidateXagmanLiveGreenSupplyPeer(
+                    capturedOwnerRequests, true, true, out _, out var greenFailure, peer))
+                return StopSupplyPreparation(greenFailure.Original);
+            if (!plugin.DropboxQueue.IsXagmanProviderIdentityCurrent(supplyProvider!, out var identityFailure))
+                return StopSupplyPreparation(identityFailure);
+            return true;
+        }
+
+        bool PollTonyOfferStart()
+        {
+            Func<XagmanPeerPresence?, bool>? validate = usingSupplyRequests ? ValidateSupplyWrite : null;
+            if (usingSupplyRequests)
+            {
+                if (xagmanTradeBatch != null)
+                {
+                    // Until the first physical offer, capacity preparation belongs to this
+                    // same bounded wait. Once dispatched, normal settlement owns the batch.
+                    var progress = PollXagmanCapacityTrade(out var failure, ValidateSupplyWrite);
+                    if (progress is XagmanBatchProgress.Failed or XagmanBatchProgress.CapacityBlocked)
+                    {
+                        HaltXagmanCapacityTrade(progress == XagmanBatchProgress.CapacityBlocked
+                            ? $"{partnerName} has no free bag slots; outstanding supply requests are retained. Free space before resuming."
+                            : failure);
+                        return true;
+                    }
+                    return ShouldSkipTonyTradeFlow() || HasXagmanCapacityTradeStarted;
+                }
+                if (!TryAdmitXagmanTradeWrite(validate)) return ShouldSkipTonyTradeFlow();
+                if (!ClearSupplySelection()) return true;
+                // Rebuild from current Tony inventory. The owner request is checked against
+                // the same admitted peer snapshot at each insertion and again before start.
+                selectionPrepared = true;
+                if (!QueueXagmanRequestedSupplyItems(supplyRequests, ValidateSupplyWrite))
+                {
+                    if (ShouldSkipTonyTradeFlow()) return true;
+                    if (supplyPending) return false;
+                    ReleaseSupplyAttempt(false);
+                    return true;
+                }
+            }
+            if (!StartXagmanDropboxTrade($"Tony trade with {partnerName}", validate))
+            {
+                if (ShouldSkipTonyTradeFlow()) return true;
+                if (supplyPending) return false;
+                AbortTonyTrade(global::XASlave.Localization.UiMessage.Format("S9E6946DF94C67B17", partnerName), true);
+                return true;
+            }
+            if (usingSupplyRequests && xagmanTradeBatch != null) return false;
+            xagmanObservedDropboxBusy = plugin.IpcClient.DropboxIsBusy();
+            return true;
+        }
+
         if (usingSupplyRequests)
             plugin.TaskRunner.AddLog($"Xagman: Tony will supply {supplyRequests.Count} requested item entr{(supplyRequests.Count == 1 ? "y" : "ies")} to {partnerName}.");
         bool PollTonyTradeWait()
@@ -12119,7 +12257,7 @@ public partial class SlaveWindow
                 TimeoutSec = 60f,
                 OnTimeout = () => AbortTonyTrade(global::XASlave.Localization.UiMessage.Format("S1CF81517B7C047BE", partnerName, xagmanActiveCharacter), false),
             },
-            CreateXagmanTradeVersionAdmissionStep(ShouldSkipTonyTradeFlow),
+            CreateXagmanTradeVersionAdmissionStep(ShouldSkipTonyTradeFlow, usingSupplyRequests ? () => ReleaseSupplyAttempt(true) : null),
             new()
             {
                 NameMessage = global::XASlave.Localization.UiMessage.Format("SDA45939E4D5C7652", partnerName),
@@ -12148,15 +12286,7 @@ public partial class SlaveWindow
                 ShouldSkip = ShouldSkipTonyTradeFlow,
                 OnEnter = () =>
                 {
-                    if (usingGreenValueRequests && !TryClearXagmanDropbox(out var failure))
-                    {
-                        AbortTonyTrade(
-                            global::XASlave.Localization.UiMessage.Format("S8D3632642D6673A9", failure),
-                            false);
-                        return;
-                    }
-                    if (!usingGreenValueRequests)
-                        ClearXagmanDropbox();
+                    if (!usingSupplyRequests) ClearXagmanDropbox();
                 },
                 IsComplete = () => true,
                 TimeoutSec = 2f,
@@ -12167,23 +12297,7 @@ public partial class SlaveWindow
                 ShouldSkip = ShouldSkipTonyTradeFlow,
                 OnEnter = () =>
                 {
-                    if (usingGreenValueRequests
-                        && !TryValidateXagmanLiveGreenSupplyPeer(
-                            capturedOwnerRequests,
-                            true,
-                            true,
-                            out _,
-                            out var peerFailure))
-                    {
-                        AbortTonyTrade(
-                            global::XASlave.Localization.UiMessage.Format("S75AAA024924BE691", peerFailure),
-                            false);
-                        return;
-                    }
-                    if (usingSupplyRequests)
-                        QueueXagmanRequestedSupplyItems(supplyRequests);
-                    else
-                        QueueXagmanItems(items);
+                    if (!usingSupplyRequests) QueueXagmanItems(items);
                 },
                 IsComplete = () => true,
                 TimeoutSec = 3f,
@@ -12223,30 +12337,10 @@ public partial class SlaveWindow
             {
                 NameMessage = global::XASlave.Localization.UiMessage.Format("S25DDC594CF2DE0F1", partnerName),
                 ShouldSkip = ShouldSkipTonyTradeFlow,
-                OnEnter = () =>
-                {
-                    if (usingGreenValueRequests
-                        && !TryValidateXagmanLiveGreenSupplyPeer(
-                            capturedOwnerRequests,
-                            true,
-                            true,
-                            out _,
-                            out var peerFailure))
-                    {
-                        AbortTonyTrade(
-                            global::XASlave.Localization.UiMessage.Format("SF0E59C4EAD7B7164", peerFailure),
-                            true);
-                        return;
-                    }
-                    if (!StartXagmanDropboxTrade($"Tony trade with {partnerName}"))
-                    {
-                        AbortTonyTrade(global::XASlave.Localization.UiMessage.Format("S9E6946DF94C67B17", partnerName), true);
-                        return;
-                    }
-                    xagmanObservedDropboxBusy = plugin.IpcClient.DropboxIsBusy();
-                },
-                IsComplete = () => true,
-                TimeoutSec = 3f,
+                IsComplete = PollTonyOfferStart,
+                TimeoutSec = usingSupplyRequests ? 15f : 3f,
+                HasTimedOut = usingSupplyRequests ? elapsed => elapsed >= 15f && xagmanTradeBatch == null : null,
+                OnTimeout = usingSupplyRequests ? () => ReleaseSupplyAttempt(true) : null,
             },
             new()
             {
@@ -12358,7 +12452,7 @@ public partial class SlaveWindow
             return null;
 
         var query = plugin.XagmanPeers.Peers
-            .Where(peer => peer.XagmanEnabled && peer.Role == XagmanRole.FranchiseOwner)
+            .Where(peer => peer.XagmanEnabled && peer.Role == XagmanRole.FranchiseOwner && !xagmanDroppedSupplyOwners.Contains(peer.InstanceId))
             .Where(peer => IsXagmanPeerFresh(peer, 15.0))
             .Where(IsXagmanPeerInCurrentRunPhase)
             .Where(peer => DoesXagmanPeerMatchTradePartner(peer, xagmanActiveTradePartner));
@@ -12380,9 +12474,10 @@ public partial class SlaveWindow
         bool requireMatchingRequests,
         bool requireActiveTransferState,
         out XagmanPeerPresence? livePeer,
-        out global::XASlave.Localization.UiMessage failure)
+        out global::XASlave.Localization.UiMessage failure,
+        XagmanPeerPresence? admittedPeer = null)
     {
-        livePeer = GetXagmanActiveTradeOwnerPeer();
+        livePeer = admittedPeer ?? GetXagmanActiveTradeOwnerPeer();
         if (livePeer == null)
         {
             failure = global::XASlave.Localization.UiMessage.Key("SF264AC0F2EF3BCC7");
@@ -13659,10 +13754,14 @@ public partial class SlaveWindow
              .ToList();
      }
 
-     private XagmanPeerPresence? GetXagmanInFlightOwnerForTony(string tonyCharacter)
+    private bool CanDispatchXagmanSupplyOwner(XagmanPeerPresence peer)
     {
-        return GetXagmanTradeTurnPeersForTony(tonyCharacter)
-            .FirstOrDefault(peer => peer.Status is XagmanStatus.Called or XagmanStatus.Trading);
+        if (xagmanSupplyRetryAfter.Count == 0) return true;
+        var key = (GetXagmanTradeCapacityScope(), peer.ActiveCharacter, peer.InstanceId);
+        if (!xagmanSupplyRetryAfter.TryGetValue(key, out var retryAfter)) return true;
+        if (DateTime.UtcNow < retryAfter) return false;
+        xagmanSupplyRetryAfter.Remove(key);
+        return true;
     }
 
     private XagmanPeerPresence? GetXagmanCallingTonyPeer(
@@ -13886,13 +13985,26 @@ public partial class SlaveWindow
          AddonHelper.ResetCamera();
      }
 
-     private bool StartXagmanDropboxTrade(string contextLabel)
+     private bool StartXagmanDropboxTrade(string contextLabel, Func<XagmanPeerPresence?, bool>? validateSupply = null)
      {
-         if (!TryRequireXagmanTradeVersions(out var versionFailure))
-             return FailXagmanTradeVersions(versionFailure);
-         var capacityStarted = TryStartXagmanCapacityTrade(contextLabel, out var handled);
+         if (!TryAdmitXagmanTradeWrite(validateSupply)) return false;
+         var capacityStarted = TryStartXagmanCapacityTrade(contextLabel, out var handled, validateSupply);
          if (handled) return capacityStarted;
          ResetXagmanTradeCamera(contextLabel);
+         if (validateSupply != null)
+         {
+             bool ConfirmReceiver(XagmanPeerPresence? peer)
+             {
+                 if (!validateSupply(peer) || peer == null) return false;
+                 if (TryFocusXagmanTradeReceiver(peer.TradeCapacityEntityId, peer.ActiveCharacter, out _))
+                     return true;
+                 // The exact owner may still be loading locally after a fresh call.
+                 // Keep the offer closed and use the same bounded pair wait.
+                 validateSupply(null);
+                 return false;
+             }
+             if (!TryAdmitXagmanTradeWrite(ConfirmReceiver)) return false;
+         }
          if (plugin.IpcClient.DropboxBeginTrading())
              return true;
 
@@ -15641,10 +15753,10 @@ public partial class SlaveWindow
         uint itemId,
         bool isHq,
         int quantity,
-        string context)
+        string context,
+        Func<XagmanPeerPresence?, bool>? validateSupply = null)
     {
-        if (!TryRequireXagmanTradeVersions(out var versionFailure))
-            return FailXagmanTradeVersions(versionFailure);
+        if (!TryAdmitXagmanTradeWrite(validateSupply)) return false;
         if (plugin.DropboxQueue.TryEnqueueXagmanItemMessage(itemId, isHq, quantity, out var message))
             return true;
 
@@ -15727,7 +15839,7 @@ public partial class SlaveWindow
         plugin.TaskRunner.AddLog($"Xagman: queued {queuedEntries}/{effectiveItems.Count} effective item entr{(queuedEntries == 1 ? "y" : "ies")} totaling {queuedUnits} units.");
      }
 
-     private void QueueXagmanRequestedSupplyItems(IReadOnlyList<XagmanTradeRequestEntry> requests)
+     private bool QueueXagmanRequestedSupplyItems(IReadOnlyList<XagmanTradeRequestEntry> requests, Func<XagmanPeerPresence?, bool> validateSupply)
     {
         var localCharacter = string.IsNullOrWhiteSpace(xagmanActiveCharacter)
             ? MonthlyReloggerTask.GetCurrentCharacterNameWorld()
@@ -15750,7 +15862,7 @@ public partial class SlaveWindow
             xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage, global::XASlave.Localization.UiMessage.Format("SB95F2BE948567BBE", plannerError));
             plugin.TaskRunner.AddLog($"Xagman: {xagmanStatusText}");
             ClearXagmanDropbox();
-            return;
+            return false;
         }
         var queuedEntries = 0;
         var queuedUnits = 0;
@@ -15768,8 +15880,8 @@ public partial class SlaveWindow
                 plugin.TaskRunner.AddLog($"Xagman: supply {requestLabel} => 0 (requested={requestAmountLabel}, mode={request.Mode}, local={localAvailable}, owner={request.CurrentQuantity}, target={request.TargetQuantity}).");
                 continue;
             }
-            if (!TryEnqueueXagmanDropboxItem(request.ItemId, request.IsHq, quantity, $"Tony supply {requestLabel}"))
-                return;
+            if (!TryEnqueueXagmanDropboxItem(request.ItemId, request.IsHq, quantity, $"Tony supply {requestLabel}", validateSupply))
+                return false;
             queuedEntries++;
             queuedUnits += quantity;
             if (request.Mode == XagmanItemMode.Take
@@ -15785,14 +15897,15 @@ public partial class SlaveWindow
         }
         foreach (var entry in greenQueue)
         {
-            if (!TryEnqueueXagmanDropboxItem(entry.ItemId, entry.IsHq, entry.Quantity, $"green-value supply {entry.ItemName}"))
-                return;
+            if (!TryEnqueueXagmanDropboxItem(entry.ItemId, entry.IsHq, entry.Quantity, $"green-value supply {entry.ItemName}", validateSupply))
+                return false;
             queuedEntries++;
             queuedUnits += entry.Quantity;
             plugin.TaskRunner.AddLog(
                 $"Xagman: green supply {(entry.IsHq ? $"{entry.ItemName} HQ" : entry.ItemName)} => {entry.Quantity} (GC Seals/ea={FormatXagmanScaled2(entry.GcSealsScaled2Each)}, FC Credits/ea={FormatXagmanScaled2(entry.FcCreditsScaled2Each)}).");
         }
         plugin.TaskRunner.AddLog($"Xagman: Tony queued {queuedEntries} requested supply entr{(queuedEntries == 1 ? "y" : "ies")} totaling {queuedUnits} physical item(s).");
+        return queuedEntries > 0;
      }
 
     private int GetXagmanTradeQuantity(XagmanItemEntry item, string localCharacter, string partnerCharacter, out int localAvailable, out int partnerAvailable)

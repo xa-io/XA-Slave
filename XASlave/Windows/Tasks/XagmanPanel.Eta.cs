@@ -18,12 +18,12 @@ public partial class SlaveWindow
         if (xagmanActiveRole == XagmanRole.Tony)
         {
             var peers = plugin.XagmanPeers.Peers.Where(peer => peer.XagmanEnabled
-                && peer.Role == XagmanRole.FranchiseOwner && peer.TotalCharacters > 0
+                && !xagmanDroppedSupplyOwners.Contains(peer.InstanceId) && peer.Role == XagmanRole.FranchiseOwner && peer.TotalCharacters > 0
                 && IsXagmanPeerInCurrentRunPhase(peer) && IsXagmanPeerInSupplyCoordinatorScope(peer)
                 && (!IsXagmanCollectionFirstRunActive() || xagmanExpectedFranchiseOwnerInstanceIds.Contains(peer.InstanceId)))
                 .GroupBy(peer => peer.InstanceId).Select(group => group.OrderByDescending(peer => peer.LastSeenUtc).First()).ToList();
             var expected = new HashSet<string>(xagmanSupplyOwnerCohort);
-            if (IsXagmanCollectionFirstRunActive()) expected.UnionWith(xagmanExpectedFranchiseOwnerInstanceIds);
+            if (IsXagmanCollectionFirstRunActive()) expected.UnionWith(GetXagmanExpectedParticipatingOwners());
             expected.RemoveWhere(IsXagmanOwnerClientCompleted);
             var complete = expected.All(id => peers.Any(peer => peer.InstanceId == id));
             var reports = new List<XagmanEtaReport>();

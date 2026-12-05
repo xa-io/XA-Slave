@@ -77,7 +77,11 @@ public partial class SlaveWindow
     }
 
     private XagmanTradeVersionAdmission GetXagmanTradeVersionAdmission(out string failure)
+        => ReadXagmanTradeVersionAdmission(out failure, out _);
+
+    private XagmanTradeVersionAdmission ReadXagmanTradeVersionAdmission(out string failure, out XagmanPeerPresence? admittedPeer)
     {
+        admittedPeer = null;
         if (plugin.Configuration.XagmanOutsideNetworkHelper)
             return TryRequireXagmanOnhTradeVersions(out failure)
                 ? XagmanTradeVersionAdmission.Ready : XagmanTradeVersionAdmission.Invalid;
@@ -99,11 +103,26 @@ public partial class SlaveWindow
         var matched = xagmanActiveRole == XagmanRole.Tony
             ? TryMatchXagmanTradeVersions(localSlave, localDropbox, peer.PluginVersion, peer.DropboxVersion, out failure)
             : TryMatchXagmanTradeVersions(peer.PluginVersion, peer.DropboxVersion, localSlave, localDropbox, out failure);
+        if (matched) admittedPeer = peer;
         return matched ? XagmanTradeVersionAdmission.Ready : XagmanTradeVersionAdmission.Invalid;
     }
 
     private bool TryRequireXagmanTradeVersions(out string failure)
         => GetXagmanTradeVersionAdmission(out failure) == XagmanTradeVersionAdmission.Ready;
+
+    private bool TryAdmitXagmanTradeWrite(Func<XagmanPeerPresence?, bool>? validateSupply)
+    {
+        var admission = ReadXagmanTradeVersionAdmission(out var failure, out var peer);
+        if (admission == XagmanTradeVersionAdmission.Invalid)
+            return FailXagmanTradeVersions(failure);
+        if (admission == XagmanTradeVersionAdmission.Pending)
+        {
+            if (validateSupply == null) return FailXagmanTradeVersions(failure);
+            validateSupply(null);
+            return false;
+        }
+        return validateSupply == null || validateSupply(peer);
+    }
 
     private bool TryAdmitXagmanReceiverVersions(out bool waitingForPair)
     {
@@ -141,7 +160,7 @@ public partial class SlaveWindow
         return false;
     }
 
-    private TaskStep CreateXagmanTradeVersionAdmissionStep(Func<bool>? shouldSkip)
+    private TaskStep CreateXagmanTradeVersionAdmissionStep(Func<bool>? shouldSkip, Action? onPairTimeout = null)
         => new()
         {
             NameMessage = global::XASlave.Localization.UiMessage.Authored("Verify Tony's XA Slave and Dropbox versions"),
@@ -157,7 +176,7 @@ public partial class SlaveWindow
                 return admission == XagmanTradeVersionAdmission.Ready || FailXagmanTradeVersions(failure);
             },
             TimeoutSec = 15f,
-            OnTimeout = () => FailXagmanTradeVersions("Timed out waiting for the active Tony/owner version handshake."),
+            OnTimeout = onPairTimeout ?? (() => FailXagmanTradeVersions("Timed out waiting for the active Tony/owner version handshake.")),
         };
 
     // Receiver pre-arm precedes partner selection. Keep Dropbox closed while waiting;

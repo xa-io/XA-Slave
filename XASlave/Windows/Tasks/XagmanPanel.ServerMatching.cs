@@ -418,7 +418,7 @@ public partial class SlaveWindow
     // visit; servers with no owners are never visited.
     private bool IsXagmanSweepOwnerInCoordinatorScope(XagmanPeerPresence peer)
     {
-        if (IsXagmanOwnerClientCompleted(peer.InstanceId)) return false;
+        if (IsXagmanOwnerClientCompleted(peer.InstanceId) || xagmanDroppedSupplyOwners.Contains(peer.InstanceId)) return false;
         if (!IsXagmanSupplyCycleActive())
             return true;
         if (!string.IsNullOrWhiteSpace(peer.SupplyCoordinatorInstanceId))
@@ -675,7 +675,7 @@ public partial class SlaveWindow
             .Where(peer => IsXagmanPeerFresh(peer))
             .Select(peer => peer.InstanceId)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var unavailable = xagmanExpectedFranchiseOwnerInstanceIds
+        var unavailable = GetXagmanExpectedParticipatingOwners()
             .Where(instanceId => !xagmanCollectionPhaseAcknowledgedInstanceIds.Contains(instanceId))
             .Where(instanceId => !availableExpectedIds.Contains(instanceId))
             .OrderBy(instanceId => instanceId, StringComparer.OrdinalIgnoreCase)

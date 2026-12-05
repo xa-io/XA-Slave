@@ -99,14 +99,19 @@ public partial class SlaveWindow
     }
 
     private bool TryGetXagmanTradeCapacityConnectedPeer(XagmanTradeCapacityIdentity local,
-        out XagmanPeerPresence peer, out XagmanTradeCapacityIdentity identity)
+        out XagmanPeerPresence peer, out XagmanTradeCapacityIdentity identity, XagmanPeerPresence? admittedPeer = null)
     {
         peer = null!;
         identity = null!;
-        var matches = plugin.XagmanPeers.Peers.Where(candidate => candidate.InstanceId == local.PartnerInstanceId).ToList();
-        if (matches.Count != 1) return false;
-        var candidate = matches[0];
-        if (!candidate.XagmanEnabled || !candidate.IsLoggedIn || candidate.ContentId == 0
+        var candidate = admittedPeer;
+        if (candidate == null)
+        {
+            var matches = plugin.XagmanPeers.Peers.Where(other => other.InstanceId == local.PartnerInstanceId).ToList();
+            if (matches.Count != 1) return false;
+            candidate = matches[0];
+        }
+        if (candidate.InstanceId != local.PartnerInstanceId
+            || !candidate.XagmanEnabled || !candidate.IsLoggedIn || candidate.ContentId == 0
             || candidate.TradeCapacityEntityId == 0
             || candidate.Role == xagmanActiveRole || candidate.Role is not (XagmanRole.Tony or XagmanRole.FranchiseOwner)
             || !XagmanTradeCapacityProtocol.IsFresh(DateTime.UtcNow, candidate.LastSeenUtc, 5)
@@ -142,10 +147,28 @@ public partial class SlaveWindow
         return true;
     }
 
-    private bool RequestXagmanTradeCapacity(string requestId, out string failure)
+    private XagmanTradeCapacityState GetXagmanTradeCapacityAdmission(Func<XagmanPeerPresence?, bool>? validateSupply,
+        out string failure, out XagmanPeerPresence? admittedPeer)
     {
+        var admission = ReadXagmanTradeVersionAdmission(out failure, out admittedPeer);
+        if (validateSupply == null)
+        {
+            admittedPeer = null;
+            return admission == XagmanTradeVersionAdmission.Ready
+                ? XagmanTradeCapacityState.Ready : XagmanTradeCapacityState.Invalid;
+        }
+        if (admission == XagmanTradeVersionAdmission.Invalid) return XagmanTradeCapacityState.Invalid;
         failure = string.Empty;
-        if (!TryRequireXagmanTradeVersions(out failure)) return false;
+        var currentSupply = validateSupply(admittedPeer);
+        return admission == XagmanTradeVersionAdmission.Ready && currentSupply
+            ? XagmanTradeCapacityState.Ready : XagmanTradeCapacityState.Pending;
+    }
+
+    private bool RequestXagmanTradeCapacity(string requestId, out string failure,
+        Func<XagmanPeerPresence?, bool>? validateSupply = null)
+    {
+        if (GetXagmanTradeCapacityAdmission(validateSupply, out failure, out var admittedPeer) != XagmanTradeCapacityState.Ready)
+            return false;
         if (!XagmanTradeCapacityProtocol.IsRequestIdValid(requestId))
         { failure = "Invalid capacity request identifier."; return false; }
         if (xagmanCapacityRequest?.Id == requestId)
@@ -166,7 +189,7 @@ public partial class SlaveWindow
         }
         else
         {
-            if (!TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out peerIdentity))
+            if (!TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out peerIdentity, admittedPeer))
             { failure = "Fresh receiver identity and mutual trade lock could not be verified."; return false; }
             if (peer.TradeCapacityProtocolRevision != XagmanTradeCapacityProtocol.Revision)
             { failure = "The receiver does not support the required trade-capacity protocol."; return false; }
@@ -195,11 +218,12 @@ public partial class SlaveWindow
         return true;
     }
 
-    private XagmanTradeCapacityState PollXagmanTradeCapacity(string requestId, out int freeSlots, out string failure)
+    private XagmanTradeCapacityState PollXagmanTradeCapacity(string requestId, out int freeSlots, out string failure,
+        Func<XagmanPeerPresence?, bool>? validateSupply = null)
     {
         freeSlots = 0;
-        failure = string.Empty;
-        if (!TryRequireXagmanTradeVersions(out failure)) return XagmanTradeCapacityState.Invalid;
+        var admission = GetXagmanTradeCapacityAdmission(validateSupply, out failure, out var admittedPeer);
+        if (admission != XagmanTradeCapacityState.Ready) return admission;
         var request = xagmanCapacityRequest;
         if (request == null || request.Id != requestId)
         { failure = "The capacity request was canceled or replaced."; return XagmanTradeCapacityState.Invalid; }
@@ -220,7 +244,7 @@ public partial class SlaveWindow
         }
         else
         {
-            if (!TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out var peerIdentity)
+            if (!TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out var peerIdentity, admittedPeer)
                 || !XagmanTradeCapacityProtocol.MatchesIdentity(request.Peer, peerIdentity)
                 || peer.TradeCapacityEntityId != request.ReceiverEntityId
                 || peer.TradeCapacityProtocolRevision != XagmanTradeCapacityProtocol.Revision)
@@ -248,43 +272,56 @@ public partial class SlaveWindow
     // The offer may take longer than a capacity sample remains usable for a new Begin.
     // Its immutable identity still has to hold until that physical offer settles.
     private bool IsXagmanTradeCapacityBindingCurrent(string requestId, out string failure)
+        => GetXagmanTradeCapacityBinding(requestId, null, out failure) == XagmanTradeCapacityState.Ready;
+
+    private XagmanTradeCapacityState GetXagmanTradeCapacityBinding(string requestId,
+        Func<XagmanPeerPresence?, bool>? validateSupply, out string failure)
     {
-        failure = string.Empty;
-        if (!TryRequireXagmanTradeVersions(out failure)) return false;
+        var admission = GetXagmanTradeCapacityAdmission(validateSupply, out failure, out var admittedPeer);
+        if (admission != XagmanTradeCapacityState.Ready) return admission;
         var request = xagmanCapacityRequest;
         if (request == null || request.Id != requestId
             || !plugin.TaskRunner.IsRunning || plugin.TaskRunner.CurrentRunId != request.TaskRunId
             || request.Onh != plugin.Configuration.XagmanOutsideNetworkHelper
             || !TryGetXagmanTradeCapacityLocal(out var local)
             || !XagmanTradeCapacityProtocol.MatchesIdentity(request.Local, local))
-        { failure = "The capacity-limited sender or exchange identity changed."; return false; }
+        { failure = "The capacity-limited sender or exchange identity changed."; return XagmanTradeCapacityState.Invalid; }
         if (request.Onh)
         {
             if (TryGetXagmanTradeCapacityOnhPeer(local, out var onhPeer)
-                && XagmanTradeCapacityProtocol.MatchesIdentity(request.Peer, onhPeer)) return true;
+                && XagmanTradeCapacityProtocol.MatchesIdentity(request.Peer, onhPeer)) return XagmanTradeCapacityState.Ready;
         }
-        else if (TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out var identity)
+        else if (TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out var identity, admittedPeer)
             && peer.TradeCapacityProtocolRevision == XagmanTradeCapacityProtocol.Revision
             && peer.TradeCapacityEntityId == request.ReceiverEntityId
-            && XagmanTradeCapacityProtocol.MatchesIdentity(request.Peer, identity)) return true;
+            && XagmanTradeCapacityProtocol.MatchesIdentity(request.Peer, identity)) return XagmanTradeCapacityState.Ready;
         failure = "The capacity-limited receiver, session or mutual trade lock changed.";
-        return false;
+        return XagmanTradeCapacityState.Invalid;
     }
 
-    private bool TryFocusXagmanTradeCapacityPartner(string requestId, out string failure)
+    private XagmanTradeCapacityState FocusXagmanTradeCapacityPartner(string requestId,
+        Func<XagmanPeerPresence?, bool>? validateSupply, out string failure)
     {
-        if (!IsXagmanTradeCapacityBindingCurrent(requestId, out failure)) return false;
+        var binding = GetXagmanTradeCapacityBinding(requestId, validateSupply, out failure);
+        if (binding != XagmanTradeCapacityState.Ready) return binding;
         var request = xagmanCapacityRequest!;
+        return TryFocusXagmanTradeReceiver(request.ReceiverEntityId, request.Peer.Character, out failure)
+            ? XagmanTradeCapacityState.Ready : XagmanTradeCapacityState.Invalid;
+    }
+
+    private bool TryFocusXagmanTradeReceiver(uint entityId, string character, out string failure)
+    {
+        failure = string.Empty;
         var matches = Plugin.ObjectTable.OfType<IPlayerCharacter>()
-            .Where(actor => actor.IsTargetable && actor.EntityId == request.ReceiverEntityId
-                && string.Equals($"{actor.Name.TextValue}@{actor.HomeWorld.Value.Name}", request.Peer.Character,
+            .Where(actor => actor.IsTargetable && actor.EntityId == entityId
+                && string.Equals($"{actor.Name.TextValue}@{actor.HomeWorld.Value.Name}", character,
                     StringComparison.OrdinalIgnoreCase)).ToList();
         if (matches.Count != 1)
         { failure = "The exact receiver character, home world and entity could not be found."; return false; }
         Plugin.TargetManager.Target = matches[0];
         Plugin.TargetManager.FocusTarget = matches[0];
-        if (Plugin.TargetManager.Target?.EntityId != request.ReceiverEntityId
-            || Plugin.TargetManager.FocusTarget?.EntityId != request.ReceiverEntityId)
+        if (Plugin.TargetManager.Target?.EntityId != entityId
+            || Plugin.TargetManager.FocusTarget?.EntityId != entityId)
         { failure = "The exact receiver could not be confirmed as both target and focus target."; return false; }
         return true;
     }

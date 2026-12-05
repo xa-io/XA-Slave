@@ -38,7 +38,9 @@ public partial class SlaveWindow
     private DateTime xagmanSupplyInitialCohortSinceUtc = DateTime.MinValue;
     private DateTime xagmanSupplyUnboundCohortSinceUtc = DateTime.MinValue;
     private DateTime xagmanOwnerSupplyBindSinceUtc = DateTime.MinValue;
-    private DateTime xagmanSupplyMissingPeerSinceUtc = DateTime.MinValue;
+    private DateTime xagmanNextOwnerStatusCheckUtc = DateTime.MinValue;
+    private readonly Dictionary<string, DateTime> xagmanMissingSupplyOwners = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> xagmanDroppedSupplyOwners = new(StringComparer.OrdinalIgnoreCase);
     private DateTime xagmanSupplyInventoryUnreadableSinceUtc = DateTime.MinValue;
     private DateTime xagmanOwnerSupplyWaitSinceUtc = DateTime.MinValue;
     private DateTime xagmanSupplyInventoryCachedAtUtc = DateTime.MinValue;
@@ -71,7 +73,10 @@ public partial class SlaveWindow
         xagmanOwnerSupplyPassComplete = xagmanOwnerSupplyWaiting = xagmanOwnerSupplyWaitReady = false;
         xagmanOwnerSupplyContinuation = false;
         xagmanDeferredOwnerCharacter = xagmanDeferredOwnerInstanceId = string.Empty;
-        xagmanDeferredOwnerSinceUtc = xagmanSupplyBarrierSinceUtc = xagmanSupplyMissingPeerSinceUtc = DateTime.MinValue;
+        xagmanDeferredOwnerSinceUtc = xagmanSupplyBarrierSinceUtc = DateTime.MinValue;
+        xagmanNextOwnerStatusCheckUtc = DateTime.MinValue;
+        xagmanMissingSupplyOwners.Clear();
+        xagmanDroppedSupplyOwners.Clear();
         xagmanSupplyRecallSinceUtc = DateTime.MinValue;
         xagmanSupplyInitialCohortSinceUtc = xagmanSupplyUnboundCohortSinceUtc = xagmanOwnerSupplyBindSinceUtc = DateTime.MinValue;
         xagmanSupplyInventoryUnreadableSinceUtc = xagmanOwnerSupplyWaitSinceUtc = DateTime.MinValue;
@@ -539,6 +544,7 @@ public partial class SlaveWindow
 
     private bool IsXagmanPeerInSupplyCoordinatorScope(XagmanPeerPresence peer)
     {
+        if (xagmanActiveRole == XagmanRole.Tony && xagmanDroppedSupplyOwners.Contains(peer.InstanceId)) return false;
         if (!IsXagmanSupplyCycleActive()) return true;
         if (xagmanActiveRole == XagmanRole.Tony && peer.Role == XagmanRole.FranchiseOwner)
             return peer.SupplyCoordinatorInstanceId == plugin.InstanceId && !IsXagmanOwnerClientCompleted(peer.InstanceId);
@@ -644,11 +650,84 @@ public partial class SlaveWindow
         return true;
     }
 
+    // The wire cohort stays frozen for directive validation. Operational barriers
+    // wait only for the owners still participating in this run.
+    private IEnumerable<string> GetXagmanExpectedParticipatingOwners()
+        => xagmanExpectedFranchiseOwnerInstanceIds.Where(id => !xagmanDroppedSupplyOwners.Contains(id));
+
+    // Called by the idle Tony dispatcher, outside a live Dropbox offer or network recovery.
+    private bool HoldForMissingXagmanSupplyOwners()
+    {
+        if (xagmanSupplyOwnerCohort.Count == 0 && xagmanExpectedFranchiseOwnerInstanceIds.Count == 0
+            && xagmanDroppedSupplyOwners.Count == 0) return false;
+        var now = DateTime.UtcNow;
+        if (now >= xagmanNextOwnerStatusCheckUtc)
+        {
+            xagmanNextOwnerStatusCheckUtc = now.AddSeconds(1);
+            ObserveMissingXagmanSupplyOwners(now);
+        }
+        if (xagmanMissingSupplyOwners.Count > 0) return true;
+        if (xagmanDroppedSupplyOwners.Contains(xagmanActiveTradePartnerInstanceId))
+        {
+            TryReleaseXagmanTonyStalePartner();
+            return true;
+        }
+        if (xagmanDroppedSupplyOwners.Count > 0 && xagmanSupplyOwnerCohort.All(IsXagmanOwnerClientCompleted)
+            && GetXagmanExpectedParticipatingOwners().All(IsXagmanOwnerClientCompleted))
+        {
+            StartXagmanTonyCompletionTask(string.Empty, completedWithWarnings: true);
+            return true;
+        }
+        return false;
+    }
+
+    private void ObserveMissingXagmanSupplyOwners(DateTime now)
+    {
+        var participants = xagmanSupplyOwnerCohort.Union(GetXagmanExpectedParticipatingOwners(), StringComparer.OrdinalIgnoreCase).ToArray();
+        var reporting = plugin.XagmanPeers.Peers.Where(peer =>
+                peer.Role == XagmanRole.FranchiseOwner && peer.XagmanEnabled && IsXagmanPeerFresh(peer))
+            .Select(peer => peer.InstanceId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in participants)
+        {
+            if (reporting.Contains(id) || IsXagmanOwnerClientCompleted(id))
+            {
+                if (xagmanMissingSupplyOwners.Remove(id))
+                    plugin.TaskRunner.AddLog($"Xagman: owner client {id} reported during the disconnect grace period; continuing its work.");
+                continue;
+            }
+            if (!xagmanMissingSupplyOwners.TryGetValue(id, out var missingSince))
+            {
+                xagmanMissingSupplyOwners.Add(id, now);
+                plugin.TaskRunner.AddLog($"Xagman: owner client {id} stopped reporting; waiting up to 60 seconds for its status.");
+                continue;
+            }
+            if ((now - missingSince).TotalSeconds < 60) continue;
+
+            xagmanMissingSupplyOwners.Remove(id);
+            xagmanDroppedSupplyOwners.Add(id);
+            xagmanSupplyOwnerCohort.Remove(id);
+            xagmanMissingCohortPeerSinceUtc = DateTime.MinValue;
+            xagmanNetworkParticipants.Remove(id);
+            foreach (var owner in xagmanSupplyPartialOwnerInstances.Where(entry => entry.Value == id).Select(entry => entry.Key).ToList())
+            {
+                xagmanSupplyPartialOwnerInstances.Remove(owner);
+                xagmanPartialOwners.Remove(owner);
+            }
+            if (xagmanDeferredOwnerInstanceId == id)
+            {
+                xagmanDeferredOwnerInstanceId = xagmanDeferredOwnerCharacter = string.Empty;
+                xagmanDeferredOwnerSinceUtc = DateTime.MinValue;
+            }
+            xagmanSupplyRecallSinceUtc = xagmanSupplyBarrierSinceUtc = DateTime.MinValue;
+            plugin.TaskRunner.AddLog($"Xagman: dropped owner client {id} for this run after 60 seconds without status; unfinished work was not credited.");
+        }
+    }
+
     private bool ObserveXagmanSupplyCohort()
     {
         if (!IsXagmanSupplyCycleActive()) return true;
         if (IsXagmanCollectionFirstRestockPhase() || IsXagmanCapacityDrainActive())
-            xagmanSupplyOwnerCohort.UnionWith(xagmanExpectedFranchiseOwnerInstanceIds);
+            xagmanSupplyOwnerCohort.UnionWith(GetXagmanExpectedParticipatingOwners());
         if (!TryCaptureXagmanSupplyInventory(out _))
         {
             if (xagmanSupplyInventoryUnreadableSinceUtc == DateTime.MinValue) xagmanSupplyInventoryUnreadableSinceUtc = DateTime.UtcNow;
@@ -657,7 +736,8 @@ public partial class SlaveWindow
             return false;
         }
         xagmanSupplyInventoryUnreadableSinceUtc = DateTime.MinValue;
-        var peers = plugin.XagmanPeers.Peers.Where(peer => !IsXagmanOwnerClientCompleted(peer.InstanceId) && peer.Role == XagmanRole.FranchiseOwner
+        var peers = plugin.XagmanPeers.Peers.Where(peer => !xagmanDroppedSupplyOwners.Contains(peer.InstanceId)
+            && !IsXagmanOwnerClientCompleted(peer.InstanceId) && peer.Role == XagmanRole.FranchiseOwner
             && peer.XagmanEnabled && (peer.TotalCharacters > 0 || xagmanExpectedFranchiseOwnerInstanceIds.Contains(peer.InstanceId)
                 || xagmanSupplyOwnerCohort.Contains(peer.InstanceId))
             && IsXagmanPeerInCurrentRunPhase(peer)
@@ -713,15 +793,6 @@ public partial class SlaveWindow
             return false;
         }
         xagmanSupplyUnboundCohortSinceUtc = DateTime.MinValue;
-        // Retain peer-loss uncertainty. A disconnected participant is never an empty owner list.
-        if (xagmanSupplyOwnerCohort.Any(id => !IsXagmanOwnerClientCompleted(id) && !peers.Any(peer => peer.InstanceId == id && IsXagmanPeerFresh(peer))))
-        {
-            if (xagmanSupplyMissingPeerSinceUtc == DateTime.MinValue) xagmanSupplyMissingPeerSinceUtc = DateTime.UtcNow;
-            if ((DateTime.UtcNow - xagmanSupplyMissingPeerSinceUtc).TotalSeconds > 60)
-                FailXagmanSupplyCycle(global::XASlave.Localization.UiMessage.Key("S1AC4C19A0A0C8238"));
-            return false;
-        }
-        xagmanSupplyMissingPeerSinceUtc = DateTime.MinValue;
         return true;
     }
 

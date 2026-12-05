@@ -32,6 +32,7 @@ public partial class SlaveWindow
         internal XagmanTradeFailureKind FailureKind;
         internal DateTime StartedAt;
         internal DateTime QuietSince;
+        internal bool StartedPhysicalOffer;
         internal bool Trading;
         internal bool SawBusy;
         internal bool Stopping;
@@ -44,6 +45,7 @@ public partial class SlaveWindow
 
     private XagmanTradeBatchRun? xagmanTradeBatch;
     private XagmanTradeFailureKind xagmanBatchLegacyFailureKind;
+    private bool HasXagmanCapacityTradeStarted => xagmanTradeBatch?.StartedPhysicalOffer == true;
 
     private bool ReconcileXagmanTradeBatchForTimeout()
     {
@@ -80,10 +82,11 @@ public partial class SlaveWindow
         HaltXagmanCapacityTrade(failure, haltOwningTask: plugin.TaskRunner.CurrentRunId == run.TaskRunId);
     }
 
-    private bool TryStartXagmanCapacityTrade(string context, out bool handled)
+    private bool TryStartXagmanCapacityTrade(string context, out bool handled,
+        Func<XagmanPeerPresence?, bool>? validateSupply = null)
     {
         handled = true;
-        try { return StartXagmanCapacityTradeCore(context, out handled); }
+        try { return StartXagmanCapacityTradeCore(context, out handled, validateSupply); }
         catch (Exception error)
         {
             FailXagmanTradeBatch("Could not establish a capacity-limited transfer: " + error.Message, out _);
@@ -92,7 +95,8 @@ public partial class SlaveWindow
         }
     }
 
-    private bool StartXagmanCapacityTradeCore(string context, out bool handled)
+    private bool StartXagmanCapacityTradeCore(string context, out bool handled,
+        Func<XagmanPeerPresence?, bool>? validateSupply)
     {
         handled = true;
         if (xagmanTradeBatch != null)
@@ -100,8 +104,13 @@ public partial class SlaveWindow
             plugin.TaskRunner.AddLog("Xagman: another capacity-limited transfer is still active.");
             return false;
         }
-        if (!TryRequireXagmanTradeVersions(out var failure)
-            || !TryGetXagmanTradeVersions(out var slaveVersion, out var dropboxVersion, out failure))
+        var failure = string.Empty;
+        if (validateSupply == null && !TryRequireXagmanTradeVersions(out failure))
+        {
+            plugin.TaskRunner.AddLog($"Xagman: cannot prepare the outgoing trade: {failure}");
+            return false;
+        }
+        if (!TryGetXagmanTradeVersions(out var slaveVersion, out var dropboxVersion, out failure))
         {
             plugin.TaskRunner.AddLog($"Xagman: cannot prepare the outgoing trade: {failure}");
             return false;
@@ -150,22 +159,26 @@ public partial class SlaveWindow
             run.RemainingReceiverSlots = 0;
         // Checkpoint before replacing the provider selection. The rest stays in Xagman's
         // existing live-inventory goals even if cancellation later abandons this runner.
-        if (!TryValidateXagmanBatchVersions(run, out failure)
+        var admission = CheckXagmanTradeBatchAdmission(run, validateSupply, out failure);
+        if (admission == XagmanBatchProgress.Pending) return false;
+        if (admission == XagmanBatchProgress.Failed
             || !plugin.DropboxQueue.TryReplaceXagmanQueue(Array.Empty<XagmanTradeBatchItem>(), out failure))
         {
             plugin.TaskRunner.AddLog($"Xagman: cannot establish a bounded outgoing selection: {failure}");
             return false;
         }
         xagmanTradeBatch = run;
-        if (RequestNextXagmanTradeCapacity(run, out failure)) return true;
-        CancelXagmanTradeBatch();
-        plugin.TaskRunner.AddLog($"Xagman: {failure}");
+        if (RequestNextXagmanTradeCapacity(run, out failure, validateSupply)) return true;
+        if (ReferenceEquals(xagmanTradeBatch, run)) CancelXagmanTradeBatch();
+        if (!string.IsNullOrEmpty(failure)) plugin.TaskRunner.AddLog($"Xagman: {failure}");
         return false;
     }
 
-    private bool RequestNextXagmanTradeCapacity(XagmanTradeBatchRun run, out string failure)
+    private bool RequestNextXagmanTradeCapacity(XagmanTradeBatchRun run, out string failure,
+        Func<XagmanPeerPresence?, bool>? validateSupply = null)
     {
-        if (!TryValidateXagmanBatchVersions(run, out failure))
+        if (!TryValidateXagmanBatchLocalVersions(run, out failure)
+            || (validateSupply == null && !TryRequireXagmanTradeVersions(out failure)))
             return false;
         ResetXagmanTradeCapacityExchange(notifyRemote: false);
         run.RequestId = Guid.NewGuid().ToString("N");
@@ -178,13 +191,17 @@ public partial class SlaveWindow
             onhCollectionLocalCleanup = false;
             onhCollectionTradeAdmitted = false;
         }
-        return RequestXagmanTradeCapacity(run.RequestId, out failure);
+        return RequestXagmanTradeCapacity(run.RequestId, out failure, validateSupply);
     }
 
     private bool TryValidateXagmanBatchVersions(XagmanTradeBatchRun run, out string failure)
     {
-        if (!TryRequireXagmanTradeVersions(out failure)
-            || !TryGetXagmanTradeVersions(out var slaveVersion, out var dropboxVersion, out failure))
+        return TryRequireXagmanTradeVersions(out failure) && TryValidateXagmanBatchLocalVersions(run, out failure);
+    }
+
+    private bool TryValidateXagmanBatchLocalVersions(XagmanTradeBatchRun run, out string failure)
+    {
+        if (!TryGetXagmanTradeVersions(out var slaveVersion, out var dropboxVersion, out failure))
             return false;
         if (slaveVersion != run.SlaveVersion || dropboxVersion != run.DropboxVersion)
         {
@@ -194,11 +211,26 @@ public partial class SlaveWindow
         return true;
     }
 
+    private XagmanBatchProgress CheckXagmanTradeBatchAdmission(XagmanTradeBatchRun run,
+        Func<XagmanPeerPresence?, bool>? validateSupply, out string failure)
+    {
+        if (validateSupply == null)
+            return TryValidateXagmanBatchVersions(run, out failure) ? XagmanBatchProgress.None : XagmanBatchProgress.Failed;
+        if (!TryValidateXagmanBatchLocalVersions(run, out failure)) return XagmanBatchProgress.Failed;
+        return GetXagmanTradeCapacityAdmission(validateSupply, out failure, out _) switch
+        {
+            XagmanTradeCapacityState.Ready => XagmanBatchProgress.None,
+            XagmanTradeCapacityState.Pending => XagmanBatchProgress.Pending,
+            _ => XagmanBatchProgress.Failed,
+        };
+    }
+
     private static Dictionary<(uint, bool), int> SumXagmanTradeStacks(IReadOnlyList<XagmanTradeBatchStack> stacks)
         => stacks.GroupBy(stack => (stack.ItemId, stack.IsHq))
             .ToDictionary(group => group.Key, group => checked((int)group.Sum(stack => (long)stack.Quantity)));
 
-    private XagmanBatchProgress PollXagmanCapacityTrade(out string failure)
+    private XagmanBatchProgress PollXagmanCapacityTrade(out string failure,
+        Func<XagmanPeerPresence?, bool>? validateSupply = null)
     {
         failure = string.Empty;
         var run = xagmanTradeBatch;
@@ -206,7 +238,12 @@ public partial class SlaveWindow
         try
         {
             var now = DateTime.UtcNow;
-            if (!TryValidateXagmanBatchVersions(run, out failure)
+            // Only Tony's first connected supply offer may yield without entering settlement.
+            if (run.StartedPhysicalOffer || run.OutsideNetwork) validateSupply = null;
+            var versionsCurrent = validateSupply == null
+                ? TryValidateXagmanBatchVersions(run, out failure)
+                : TryValidateXagmanBatchLocalVersions(run, out failure);
+            if (!versionsCurrent
                 || !plugin.DropboxQueue.IsXagmanProviderIdentityCurrent(run.ProviderIdentity, out failure))
                 return FailXagmanTradeBatch(failure, out failure);
             if (!xagmanRunning || !Plugin.PlayerState.IsLoaded || Plugin.PlayerState.ContentId != run.ContentId
@@ -225,7 +262,7 @@ public partial class SlaveWindow
             {
                 if (busy || tradeOpen)
                     return FailXagmanTradeBatch("An unexpected trade started while receiver capacity was being checked.", out failure);
-                var capacity = PollXagmanTradeCapacity(run.RequestId, out var slots, out failure);
+                var capacity = PollXagmanTradeCapacity(run.RequestId, out var slots, out failure, validateSupply);
                 if (capacity == XagmanTradeCapacityState.Pending) return XagmanBatchProgress.Pending;
                 if (capacity == XagmanTradeCapacityState.Invalid)
                     return FailXagmanTradeBatch(failure, out failure);
@@ -244,16 +281,31 @@ public partial class SlaveWindow
                 }
                 run.Before = SumXagmanTradeStacks(stacks);
                 run.Offered = plan.Selected.ToList();
-                if (!TryValidateXagmanBatchVersions(run, out failure)
+                var admission = CheckXagmanTradeBatchAdmission(run, validateSupply, out failure);
+                if (admission == XagmanBatchProgress.Pending) return admission;
+                if (admission == XagmanBatchProgress.Failed
                     || !plugin.DropboxQueue.TryReplaceXagmanQueue(run.Offered, out failure))
                     return FailXagmanTradeBatch(failure, out failure);
-                if (!TryFocusXagmanTradeCapacityPartner(run.RequestId, out failure))
+                var focus = FocusXagmanTradeCapacityPartner(run.RequestId, validateSupply, out failure);
+                if (focus == XagmanTradeCapacityState.Pending) return XagmanBatchProgress.Pending;
+                if (focus == XagmanTradeCapacityState.Invalid)
                     return FailXagmanTradeBatch(failure, out failure);
                 ResetXagmanTradeCamera(run.Context);
-                if (!TryValidateXagmanBatchVersions(run, out failure))
+                if (validateSupply != null)
+                {
+                    if (!TryValidateXagmanBatchLocalVersions(run, out failure)
+                        || !plugin.DropboxQueue.IsXagmanProviderIdentityCurrent(run.ProviderIdentity, out failure))
+                        return FailXagmanTradeBatch(failure, out failure);
+                    var binding = GetXagmanTradeCapacityBinding(run.RequestId, validateSupply, out failure);
+                    if (binding == XagmanTradeCapacityState.Pending) return XagmanBatchProgress.Pending;
+                    if (binding == XagmanTradeCapacityState.Invalid)
+                        return FailXagmanTradeBatch(failure, out failure);
+                }
+                else if (!TryValidateXagmanBatchVersions(run, out failure))
                     return FailXagmanTradeBatch(failure, out failure);
                 if (!plugin.IpcClient.DropboxBeginTrading())
                     return FailXagmanTradeBatch("Dropbox rejected the bounded trade start.", out failure);
+                run.StartedPhysicalOffer = true;
                 // A stack merge may use fewer slots. Charge the full offer and refresh only
                 // when that conservative budget is exhausted or the game reports a failure.
                 if (run.RemainingReceiverSlots.HasValue)

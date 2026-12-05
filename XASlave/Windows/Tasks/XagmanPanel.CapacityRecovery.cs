@@ -148,7 +148,7 @@ public partial class SlaveWindow
         xagmanCapacityTransitionStartedUtc = DateTime.UtcNow;
         xagmanCapacitySafeSinceUtc = DateTime.MinValue;
         xagmanSupplyOwnerCohort.Clear();
-        xagmanSupplyOwnerCohort.UnionWith(xagmanExpectedFranchiseOwnerInstanceIds);
+        xagmanSupplyOwnerCohort.UnionWith(GetXagmanExpectedParticipatingOwners());
         xagmanStatus = XagmanStatus.Paused;
         xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage, global::XASlave.Localization.UiMessage.Format("SBE72E1B4D8307830", region));
         plugin.TaskRunner.AddLog($"Xagman: {xagmanStatusText}");
@@ -176,7 +176,7 @@ public partial class SlaveWindow
             FailXagmanCapacityRecovery(global::XASlave.Localization.UiMessage.Key("SCEA3571D7359D053"));
             return true;
         }
-        var expectedPresent = xagmanExpectedFranchiseOwnerInstanceIds.All(id => peers.Any(peer => peer.InstanceId == id));
+        var expectedPresent = GetXagmanExpectedParticipatingOwners().All(id => peers.Any(peer => peer.InstanceId == id));
         var restoring = xagmanCapacityRecoveryStage == XagmanCapacityRecoveryStage.WaitingForOwnerRestore;
         var acknowledged = expectedPresent && peers.All(peer => peer.CapacityRecoveryEpoch == xagmanCapacityRecoveryEpoch
             && peer.CapacityRecoveryCoordinatorInstanceId == plugin.InstanceId
@@ -238,7 +238,7 @@ public partial class SlaveWindow
 
     private List<XagmanPeerPresence> GetXagmanCapacityOwnerPeers() => plugin.XagmanPeers.Peers
         .Where(peer => peer.Role == XagmanRole.FranchiseOwner && peer.XagmanEnabled && IsXagmanPeerFresh(peer)
-            && xagmanExpectedFranchiseOwnerInstanceIds.Contains(peer.InstanceId)
+            && xagmanExpectedFranchiseOwnerInstanceIds.Contains(peer.InstanceId) && !xagmanDroppedSupplyOwners.Contains(peer.InstanceId)
             && IsXagmanPeerInRun(peer, xagmanRunId, XagmanRunPhase.Collection)).ToList();
 
     private bool UpdateXagmanOwnerCapacityRecovery()
