@@ -345,6 +345,7 @@ public sealed class XagmanPeerPresence
     public ulong TradeCapacityResponseRequesterContentId { get; set; }
     public bool TradeCapacityResponseKnown { get; set; }
     public int TradeCapacityResponseFreeSlots { get; set; }
+    public bool TradeCapacityResponseInventoryRejected { get; set; }
     public DateTime TradeCapacityResponseObservedAtUtc { get; set; } = DateTime.MinValue;
     public int Gil { get; set; }
     public int TonyGilMinimum { get; set; } = -1;

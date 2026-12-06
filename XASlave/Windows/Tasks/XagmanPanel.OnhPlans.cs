@@ -383,49 +383,6 @@ public partial class SlaveWindow
         return plan != null && IsValidOnhOwnerPlan(plan) ? ImportedOnhNeeds(plan) : null;
     }
 
-    private bool TryBuildOnhPlanConfirmation(List<(uint Id, int Quantity)> rows, out string text)
-    {
-        text = string.Empty;
-        if (string.IsNullOrEmpty(onhConfirmedPlan)) return false;
-        var hash = OnhNeedSignature(rows);
-        var prefix = $"/xa onh {onhSession} needs {onhConfirmedPlan} {hash}";
-        if (hash == onhConfirmedPlan) { text = prefix; return true; }
-        var baseline = GetOnhCachedNeeds(xagmanActiveCharacter);
-        if (baseline == null || OnhNeedSignature(baseline) != onhConfirmedPlan) return false;
-        var current = rows.ToDictionary(r => r.Id, r => r.Quantity);
-        var previous = baseline.ToDictionary(r => r.Id, r => r.Quantity);
-        var changes = current.Keys.Union(previous.Keys).Order().Where(id =>
-            current.GetValueOrDefault(id, -1) != previous.GetValueOrDefault(id, -1))
-            .Select(id => FormattableString.Invariant($"{id}:{current.GetValueOrDefault(id, -1)}"));
-        text = prefix + " " + string.Join(",", changes);
-        return text.Length <= 160;
-    }
-
-    private bool TryReceiveOnhPlanConfirmation(string[] parts)
-    {
-        if (parts.Length < 4 || parts[0] != "/xa" || parts[1] != "onh" || parts[3] != "needs") return false;
-        if (parts.Length is not (6 or 7) || parts[2] != onhSession || onhPairPlan == null
-            || xagmanActiveRole != XagmanRole.Tony || xagmanOnhPhase != XagmanOnhPhase.TonyReceiving
-            || parts[4] != OnhNeedSignature(onhPairPlan) || onhRequestCount >= 0) return true;
-        var next = onhPairPlan.ToDictionary(r => r.Id, r => r.Quantity);
-        if (parts.Length == 7)
-        {
-            foreach (var change in parts[6].Split(','))
-            {
-                var pair = change.Split(':');
-                if (pair.Length != 2 || !uint.TryParse(pair[0], out var id) || id % 1_000_000 == 0
-                    || id >= 2_000_000 || id == 1_000_001 || !int.TryParse(pair[1], out var qty) || qty < -1) return true;
-                if (qty == -1) next.Remove(id); else next[id] = qty;
-            }
-        }
-        var rows = next.Select(p => (Id: p.Key, Quantity: p.Value)).ToList();
-        if (rows.Count > OnhMaxRequestItems || OnhNeedSignature(rows) != parts[5]) return true;
-        for (var i = 0; i < rows.Count; i++) onhRequestParts[i] = rows[i];
-        onhRequestCount = rows.Count;
-        onhLastActivity = DateTime.UtcNow;
-        return true;
-    }
-
     private bool HasOnhAttemptedSupplier(string owner, string tony)
         => onhAttemptedSuppliers.TryGetValue(owner, out var tried) && tried.Contains(tony);
 

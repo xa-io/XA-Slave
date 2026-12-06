@@ -320,18 +320,17 @@ public partial class SlaveWindow
             HoldXagmanOnhCollection("The owner did not confirm the sale-return result; the old exchange remains unresolved.");
             return;
         }
-        if (onhTellOutbox.Count != 0 || (DateTime.UtcNow - onhLastTellSent).TotalSeconds < 2) return;
+        if (onhTellOutbox.Count != 0 || (DateTime.UtcNow - onhLastTellSent).TotalSeconds < 12) return;
         SendXagmanOnhSaleResolutionTell(onhSaleReturnRecipient, onhSaleReturnText);
     }
 
     private void SendXagmanOnhSaleResolutionTell(string recipient, string text)
     {
         if (onhCollectionHeld || onhIncomingRefusalPending || !TryRequireXagmanOnhProviderIdentity(out _)
-            || (DateTime.UtcNow - onhLastTellSent).TotalSeconds < 1) return;
+            || !CanSendOnhTell) return;
         var actor = FindXagmanOnhPlayer(recipient);
         if (actor == null || text.Length == 0) return;
-        onhLastTellSent = DateTime.UtcNow;
-        ChatHelper.TrySend($"/tell {GetXagmanOnhActorKey(actor)} {text}");
+        TrySendPacedOnhTell(GetXagmanOnhActorKey(actor), text);
     }
 
     private void ResetXagmanOnhSaleResolution()

@@ -29,12 +29,18 @@ public partial class SlaveWindow
         public DateTime LastTellQueuedUtc;
         public DateTime ReceivedUtc;
         public DateTime RemoteObservedUtc;
+        public bool ReceiverReportedBagError;
         public bool Known;
         public int FreeSlots;
     }
 
     private sealed record XagmanCapacityResponse(string Id, XagmanTradeCapacityIdentity Local,
-        XagmanTradeCapacityIdentity Peer, bool Known, int FreeSlots, DateTime ObservedUtc);
+        XagmanTradeCapacityIdentity Peer, bool Known, int FreeSlots, DateTime ObservedUtc)
+    {
+        internal string ErrorBaseline = string.Empty;
+        internal bool SawTrade;
+        internal bool InventoryRejected;
+    }
 
     private XagmanCapacityRequest? xagmanCapacityRequest;
     private XagmanCapacityResponse? xagmanCapacityResponse;
@@ -202,19 +208,9 @@ public partial class SlaveWindow
             ReceiverEntityId = receiverEntityId,
             TaskRunId = plugin.TaskRunner.CurrentRunId,
         };
-        if (onh && xagmanTradeBatch is { RemainingReceiverSlots: int slots } batch
-            && (slots > 0 || batch.Remaining.All(item => item.ItemId == 1 || XagmanTradeBatchPlanner.IsCrystal(item.ItemId))))
-        {
-            xagmanCapacityRequest.FreeSlots = slots;
-            xagmanCapacityRequest.Known = true;
-            xagmanCapacityRequest.ReceivedUtc = DateTime.UtcNow;
-        }
-        else if (onh)
-        {
-            QueueXagmanCapacityOnhRequest(xagmanCapacityRequest);
-            if (xagmanTradeBatch != null) xagmanTradeBatch.LastOnhCapacityQuery = xagmanCapacityRequest;
-        }
-        else PublishXagmanPresence();
+        // ONH already bound the receiver during pairing. Capacity recovery is a
+        // partner handoff, so it never needs an additional slot-count tell.
+        if (!onh) PublishXagmanPresence();
         return true;
     }
 
@@ -294,7 +290,15 @@ public partial class SlaveWindow
         else if (TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out var identity, admittedPeer)
             && peer.TradeCapacityProtocolRevision == XagmanTradeCapacityProtocol.Revision
             && peer.TradeCapacityEntityId == request.ReceiverEntityId
-            && XagmanTradeCapacityProtocol.MatchesIdentity(request.Peer, identity)) return XagmanTradeCapacityState.Ready;
+            && XagmanTradeCapacityProtocol.MatchesIdentity(request.Peer, identity))
+        {
+            if (peer.TradeCapacityResponseRequestId == request.Id
+                && peer.TradeCapacityResponseRequesterInstanceId == local.InstanceId
+                && peer.TradeCapacityResponseRequesterContentId == local.CharacterId
+                && peer.TradeCapacityResponseInventoryRejected)
+                request.ReceiverReportedBagError = true;
+            return XagmanTradeCapacityState.Ready;
+        }
         failure = "The capacity-limited receiver, session or mutual trade lock changed.";
         return XagmanTradeCapacityState.Invalid;
     }
@@ -365,6 +369,7 @@ public partial class SlaveWindow
         presence.TradeCapacityResponseRequesterContentId = response.Peer.CharacterId;
         presence.TradeCapacityResponseKnown = response.Known;
         presence.TradeCapacityResponseFreeSlots = response.FreeSlots;
+        presence.TradeCapacityResponseInventoryRejected = response.InventoryRejected;
         presence.TradeCapacityResponseObservedAtUtc = response.ObservedUtc;
     }
 
@@ -387,8 +392,10 @@ public partial class SlaveWindow
             || !string.Equals(peer.TradeCapacityRequestReceiverCharacter, local.Character, StringComparison.OrdinalIgnoreCase)
             || peer.TradeCapacityRequestReceiverContentId != local.CharacterId) return false;
         // Observe a new nonce before ordinary receiver cleanup can release its lock between batches.
-        var observed = GetOrSampleXagmanTradeCapacityResponse(peer.TradeCapacityRequestId, local, identity);
-        return XagmanTradeCapacityProtocol.IsFresh(DateTime.UtcNow, observed.ObservedUtc, XagmanCapacitySenderHoldSeconds);
+        GetOrSampleXagmanTradeCapacityResponse(peer.TradeCapacityRequestId, local, identity);
+        // The peer's fresh presence still advertises this exact active transfer.
+        // A full Dropbox queue can span many windows and outlive the initial slot sample.
+        return true;
     }
 
     private XagmanCapacityResponse GetOrSampleXagmanTradeCapacityResponse(string requestId,
@@ -396,10 +403,24 @@ public partial class SlaveWindow
     {
         if (xagmanCapacityResponse is { } cached && cached.Id == requestId
             && XagmanTradeCapacityProtocol.MatchesIdentity(cached.Local, local)
-            && XagmanTradeCapacityProtocol.MatchesIdentity(cached.Peer, peer)) return cached;
+            && XagmanTradeCapacityProtocol.MatchesIdentity(cached.Peer, peer))
+        {
+            if (!plugin.Configuration.XagmanOutsideNetworkHelper && !cached.InventoryRejected)
+            {
+                cached.SawTrade |= AddonHelper.IsAddonVisible("Trade");
+                GetXagmanBoundedTradeFailureKind(out var text);
+                if (text.Length == 0) cached.ErrorBaseline = string.Empty;
+                else if (cached.SawTrade && text != cached.ErrorBaseline && IsXagmanInventoryCapacityFailure(text))
+                    cached.InventoryRejected = true;
+            }
+            return cached;
+        }
         var known = TryGetXagmanLiveLocalMainInventoryFreeSlots(out var freeSlots)
             && XagmanTradeCapacityProtocol.IsCapacityValid(true, freeSlots);
-        return xagmanCapacityResponse = new(requestId, local, peer, known, known ? freeSlots : 0, DateTime.UtcNow);
+        var response = new XagmanCapacityResponse(requestId, local, peer, known, known ? freeSlots : 0, DateTime.UtcNow);
+        GetXagmanBoundedTradeFailureKind(out response.ErrorBaseline);
+        response.SawTrade = AddonHelper.IsAddonVisible("Trade");
+        return xagmanCapacityResponse = response;
     }
 
     private void EnsureXagmanCapacityOnhSequenceSession()
@@ -413,7 +434,7 @@ public partial class SlaveWindow
 
     private void QueueXagmanCapacityOnhRequest(XagmanCapacityRequest request)
     {
-        if ((DateTime.UtcNow - request.LastTellQueuedUtc).TotalSeconds < 2 || onhTellOutbox.Count >= 8) return;
+        if ((DateTime.UtcNow - request.LastTellQueuedUtc).TotalSeconds < 10 || onhTellOutbox.Count >= 8) return;
         var text = $"/xa onh {onhSession} capreq {XagmanTradeCapacityProtocol.Revision} {request.Sequence} {request.Id}";
         if (!onhTellOutbox.Contains(text)) onhTellOutbox.Enqueue(text);
         request.LastTellQueuedUtc = DateTime.UtcNow;

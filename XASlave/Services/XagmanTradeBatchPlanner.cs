@@ -31,8 +31,19 @@ internal static class XagmanTradeBatchPlanner
         int maxOfferSlots = MaximumPhysicalOfferSlots,
         int maxGil = MaximumGilPerTrade)
     {
-        if (selection == null || stacks == null || receiverFreeSlots is < 0 or > 140
-            || maxOfferSlots is < 0 or > MaximumPhysicalOfferSlots || maxGil <= 0)
+        if (maxOfferSlots is < 0 or > MaximumPhysicalOfferSlots || maxGil <= 0)
+            return Invalid("Invalid trade capacity or source snapshot.");
+        return PlanQueue(selection, stacks, receiverFreeSlots, maxOfferSlots, Math.Min(maxGil, MaximumGilPerTrade));
+    }
+
+    internal static XagmanTradeBatchPlan PlanRecoveryQueue(IReadOnlyList<XagmanTradeBatchItem> selection,
+        IReadOnlyList<XagmanTradeBatchStack> stacks, int receiverFreeSlots)
+        => PlanQueue(selection, stacks, receiverFreeSlots, int.MaxValue, int.MaxValue);
+
+    private static XagmanTradeBatchPlan PlanQueue(IReadOnlyList<XagmanTradeBatchItem> selection,
+        IReadOnlyList<XagmanTradeBatchStack> stacks, int receiverFreeSlots, int maxOfferSlots, int maxGil)
+    {
+        if (selection == null || stacks == null || receiverFreeSlots is < 0 or > 140)
             return Invalid("Invalid trade capacity or source snapshot.");
 
         var keys = new HashSet<(uint, bool)>();
@@ -63,7 +74,7 @@ internal static class XagmanTradeBatchPlanner
                 continue;
             if (item.ItemId == 1)
             {
-                var gil = (int)Math.Min(Math.Min(item.Quantity, Math.Min(maxGil, MaximumGilPerTrade)), quantities.Sum(value => (long)value));
+                var gil = (int)Math.Min(Math.Min(item.Quantity, maxGil), quantities.Sum(value => (long)value));
                 if (gil > 0)
                     selected.Add(item with { Quantity = gil });
                 continue;

@@ -23,6 +23,18 @@ public sealed class UpdatesWindow : Window
     {
         new VersionEntry
         {
+            Header = "v0.0.0.74 - 2026-12-06",
+            Lines =
+            [
+                "- Updated Xagman trading in connected mode and ONH. Dropbox queues the entire transfer once and works through successive five-slot trade windows.",
+                "- Updated inventory-space recovery. Connected clients retry outstanding items using the receiver's reported free slots. In ONH collection, owners carry undelivered items to the next eligible Tony.",
+                "- Reduced ONH tells. The owner sends one arrival request and Tony replies when ready with inventory details. Both sides confirm completion after trading, with a separate supply exchange when needed. Update both clients.",
+                "- Fixed ONH character selection. Completed owners clear after returning home. Selected Tonys clear when their region's owners have confirmed completion. Unfinished characters remain checked for retry.",
+                "- Fixed ONH completion for both roles. After the final return home, each client follows its saved Logout, Kill Game and Enable AR Multi Mode settings.",
+            ],
+        },
+        new VersionEntry
+        {
             Header = "v0.0.0.73 - 2026-12-05",
             Lines =
             [

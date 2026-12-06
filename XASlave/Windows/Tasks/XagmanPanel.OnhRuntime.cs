@@ -20,10 +20,10 @@ public partial class SlaveWindow
 
         // Franchise Owner
         FoFindTony,          // find a present roster Tony and approach
-        FoAwaitReservation,  // owner request, Tony reservation, confirmation and effective readiness
+        FoAwaitReservation,  // owner request awaiting armed receiver and inventory
         FoGiving,            // a give sub-task is running; resume here when done
         FoSettle,            // collection reconciliation and resupply request
-        FoSendDoneGil,       // a send-1-gil sub-task is running; resume here when done
+        FoSendDoneGil,       // sending the settled supply request before receiving
         FoConfirmCompletion, // regional completion requires the owner's verified-goal acknowledgement
 
         // Tony queue owner
@@ -57,10 +57,10 @@ public partial class SlaveWindow
             XagmanOnhPhase.FoAwaitReservation => global::XASlave.Localization.UiMessage.Authored("Requesting an ONH collection exchange."),
             XagmanOnhPhase.FoGiving => global::XASlave.Localization.UiMessage.Key("SEBDA7F07AABD3CD5"),
             XagmanOnhPhase.FoSettle => global::XASlave.Localization.UiMessage.Key("S036D9B29686E3551"),
-            XagmanOnhPhase.FoSendDoneGil => global::XASlave.Localization.UiMessage.Key("S25B6F0ED1C76AB74"),
+            XagmanOnhPhase.FoSendDoneGil => global::XASlave.Localization.UiMessage.Key("S13E3A5D142ADFD9C"),
             XagmanOnhPhase.FoConfirmCompletion => global::XASlave.Localization.UiMessage.Authored("Confirming ONH completion."),
             XagmanOnhPhase.TonySearch => global::XASlave.Localization.UiMessage.Key("SE46287AED3FC46F3"),
-            XagmanOnhPhase.TonyAwaitConfirmation => global::XASlave.Localization.UiMessage.Authored("Waiting for ONH collection confirmation."),
+            XagmanOnhPhase.TonyAwaitConfirmation => global::XASlave.Localization.UiMessage.Authored("Waiting for ONH receiver readiness."),
             XagmanOnhPhase.TonyReceiving => global::XASlave.Localization.UiMessage.Key("S05F4BE0A4FF9EF83"),
             XagmanOnhPhase.TonyAwaitOwnerCompletion => global::XASlave.Localization.UiMessage.Authored("Waiting for ONH owner completion confirmation."),
             XagmanOnhPhase.FoReceiving => global::XASlave.Localization.UiMessage.Key("S4B037E60B93FC1AF"),
@@ -413,6 +413,12 @@ public partial class SlaveWindow
     {
         if (!xagmanRunning || !plugin.Configuration.XagmanOutsideNetworkHelper)
             return;
+        if (xagmanOnhPhase == XagmanOnhPhase.Completed)
+        {
+            // Completion owns the runner through logout and the title-screen wait.
+            if (!plugin.TaskRunner.IsRunning) TryConsumeXagmanOnhSubTaskCompletion();
+            return;
+        }
         if (onhCollectionHeld) return;
         if (!UpdateXagmanOnhIncomingRefusal()) return;
         if (!TryValidateXagmanOnhLocalVersions(out var versionFailure))
@@ -439,6 +445,14 @@ public partial class SlaveWindow
         if (xagmanStatus == XagmanStatus.Error || xagmanOnhPhase is XagmanOnhPhase.Error or XagmanOnhPhase.Completed or XagmanOnhPhase.Idle)
             return;
 
+        if (onhPendingGoodbye is { } goodbye && CanSendOnhTell && !OnhTradeOpen && onhTradeBefore == null
+            && xagmanOnhPhase is (XagmanOnhPhase.TonyReceiving or XagmanOnhPhase.TonyAwaitOwnerCompletion)
+            && plugin.IpcClient.DropboxTryGetBusy(out var goodbyeBusy) && !goodbyeBusy)
+        {
+            onhPendingGoodbye = null;
+            TryReceiveXagmanOnhPairingTell(goodbye.Sender, goodbye.Text);
+            return;
+        }
         if (DriveXagmanOnhExtendedPhase()) return;
         switch (xagmanOnhPhase)
         {
@@ -799,6 +813,8 @@ public partial class SlaveWindow
         onhScheduledRelog = false;
         if (rotateForFull) onhExhaustedCollectors.Add(charKey);
         onhLocalFinished.Add(charKey);
+        if (!failed && !incomplete && !rotateForFull)
+            ClearCompletedXagmanOnhSelections(charKey);
         xagmanOnhIndex++;
         if (xagmanActiveRole == XagmanRole.FranchiseOwner)
         {
@@ -825,13 +841,36 @@ public partial class SlaveWindow
             if (rotateForFull)
                 plugin.TaskRunner.AddLog("Xagman ONH: no more Tony characters to rotate to after filling up.");
             CompleteXagmanOnhRun(rotateForFull ? global::XASlave.Localization.UiMessage.Key("SF2E4827831242F27") : global::XASlave.Localization.UiMessage.Key("SEE16A13BC9967CA3"),
-                finishedRoster: !failed && !incomplete && !rotateForFull);
+                finishedRoster: !failed && !incomplete && !rotateForFull, returnedHome: true);
             return;
         }
         SetXagmanOnhPhase(XagmanOnhPhase.StartCharacter);
     }
 
-    private void CompleteXagmanOnhRun(global::XASlave.Localization.UiMessage reason, bool finishedRoster)
+    private void ClearCompletedXagmanOnhSelections(string character)
+    {
+        var cfg = plugin.Configuration;
+        var runner = plugin.TaskRunner;
+        bool NeedsRetry(string key) => runner.FailedCharacters.Contains(key) || runner.IncompleteCharacters.Contains(key);
+        if (xagmanActiveRole == XagmanRole.FranchiseOwner)
+        {
+            if (NeedsRetry(character) || onhPendingNeeds.ContainsKey(character)) return;
+            var index = cfg.XagmanFranchiseCharacters.FindIndex(key => string.Equals(key, character, StringComparison.OrdinalIgnoreCase));
+            if (xagmanFranchiseSelectedIndices.Remove(index)) InvalidateXagmanTradeCapacityForecast();
+            return;
+        }
+
+        // A Tony can be recalled after a supplier switch. Release that region's
+        // selected collectors and spares together once all its owners confirmed.
+        if (!GetXagmanOnhPartnerRoster().Where(IsXagmanOnhPartnerInActiveRegion).All(xagmanOnhCompletedPartners.Contains)) return;
+        var finished = xagmanOnhRunList.Where(IsXagmanOnhPartnerInActiveRegion)
+            .Where(key => !NeedsRetry(key)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (xagmanTonySelectedIndices.RemoveWhere(index => index >= 0 && index < cfg.XagmanTonyCharacters.Count
+            && finished.Contains(cfg.XagmanTonyCharacters[index].CharacterNameWorld)) > 0)
+            InvalidateXagmanTradeCapacityForecast();
+    }
+
+    private void CompleteXagmanOnhRun(global::XASlave.Localization.UiMessage reason, bool finishedRoster, bool returnedHome = false)
     {
         var fullySuccessful = finishedRoster && plugin.TaskRunner.IncompleteCharacters.Count == 0 && plugin.TaskRunner.FailedCharacters.Count == 0
             && onhFailedOwners.Count == 0
@@ -842,7 +881,23 @@ public partial class SlaveWindow
         xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage, global::XASlave.Localization.UiMessage.Format("S095D250E9CFA75A3", reason));
         SetXagmanOnhPhase(XagmanOnhPhase.Completed);
         AutoCleanXagmanQueueResults();
-        StopXagmanTask(closeMiniOnSuccess: fullySuccessful, refreshCompletionDatabase: true);
+        var cfg = plugin.Configuration;
+        if (!returnedHome || !(cfg.XagmanLogoutOnComplete || cfg.XagmanKillGameOnComplete || cfg.XagmanEnableArMultiOnComplete))
+        {
+            StopXagmanTask(closeMiniOnSuccess: fullySuccessful, refreshCompletionDatabase: true);
+            return;
+        }
+
+        UnhookXagmanOnhChat();
+        var runner = plugin.TaskRunner;
+        var steps = new List<TaskStep>();
+        AddXagmanCompletionDatabasePullStep(steps);
+        AddXagmanCompletionSteps(steps, runner, "ONH completion", onFailure: MarkXagmanCompletionWarning, allowAutoClean: false);
+        if (!runner.Start(global::XASlave.Localization.UiMessage.Key("S0A1690A11A18319C"), steps,
+            onFinished: () => StopXagmanTask(closeMiniOnSuccess: fullySuccessful),
+            onLog: message => Plugin.Log.Information($"[TaskLogs] {message}"),
+            preserveRunHistory: true))
+            FailXagmanOnhRun(global::XASlave.Localization.UiMessage.Key("S9399371668888E71"));
     }
 
     private void FailXagmanOnhRun(global::XASlave.Localization.UiMessage reason)

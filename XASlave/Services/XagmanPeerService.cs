@@ -1304,6 +1304,7 @@ public sealed class XagmanPeerService : IDisposable
             TradeCapacityResponseRequesterContentId = record.TradeCapacityResponseRequesterContentId,
             TradeCapacityResponseKnown = record.TradeCapacityResponseKnown,
             TradeCapacityResponseFreeSlots = record.TradeCapacityResponseFreeSlots,
+            TradeCapacityResponseInventoryRejected = record.TradeCapacityResponseInventoryRejected,
             TradeCapacityResponseObservedAtUtc = record.TradeCapacityResponseObservedAtUtc,
             Gil = record.Gil,
             TonyGilMinimum = record.TonyGilMinimum,

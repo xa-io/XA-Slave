@@ -65,14 +65,34 @@ public sealed partial class DropboxQueueService
         return false;
     }
 
-    internal bool TryCaptureXagmanQueue(out IReadOnlyList<XagmanTradeBatchItem> selection, out string failure)
+    internal bool TryGetXagmanPendingEntryCount(object provider, out int count, out string failure)
+    {
+        count = 0;
+        try
+        {
+            Plugin.AssertGameThread();
+            if (!TryGetXagmanDropboxBatchContract(out var instance, out var queueType, out _, out failure)) return false;
+            if (ReferenceEquals(provider, instance)
+                && queueType.GetField("TradeQueue", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is ICollection pending)
+            {
+                count = pending.Count;
+                return true;
+            }
+        }
+        catch (Exception ex) { log.Warning(ex, "[Xagman] Could not read the physical trade queue."); }
+        failure = "The active Dropbox physical queue could not be verified.";
+        return false;
+    }
+
+    internal bool TryCaptureXagmanQueue(out IReadOnlyList<XagmanTradeBatchItem> selection, out string failure, bool requireIdle = false)
     {
         selection = Array.Empty<XagmanTradeBatchItem>();
         failure = string.Empty;
         try
         {
             Plugin.AssertGameThread();
-            if (!TryGetXagmanDropboxBatchContract(out _, out _, out var quantities, out failure))
+            if (!TryGetXagmanDropboxBatchContract(out var instance, out var queueType, out var quantities, out failure)
+                || (requireIdle && !TryRequireXagmanDropboxIdle(instance, queueType, out failure)))
                 return false;
             return TryReadXagmanQueue(quantities, out selection, out failure);
         }
