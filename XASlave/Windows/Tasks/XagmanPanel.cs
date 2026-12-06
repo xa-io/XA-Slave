@@ -7095,7 +7095,7 @@ public partial class SlaveWindow
             });
         }
         if (tonyCapacityExhausted) AddXagmanCompletionDatabasePullStep(steps);
-        if (!tonyCapacityExhausted || cfg.XagmanAutoReturnToFc)
+        if (cfg.XagmanAutoReturnToFc)
         {
             AddXagmanTeleportSteps(
                 steps,
@@ -9261,6 +9261,7 @@ public partial class SlaveWindow
         var recoveryRequired = false;
         var pendingLogoutFailure = global::XASlave.Localization.UiMessage.Raw(string.Empty);
         var loginWorld = string.Empty;
+        var worldVisitRequested = false;
         var readyPasses = 0;
         var nextReadyPassUtc = DateTime.MinValue;
         var nextDestinationPollUtc = DateTime.MinValue;
@@ -9270,6 +9271,7 @@ public partial class SlaveWindow
         long loginTravelFailureToken = 0;
         void EndLoginTravelObservation()
         {
+            if (worldVisitRequested) ClearXagmanExpectedTravelLogoutWindow();
             EndXagmanTravelFailure(loginTravelFailureToken);
             loginTravelFailureToken = 0;
         }
@@ -9350,10 +9352,12 @@ public partial class SlaveWindow
             }
             if (attemptInterrupted) return true;
             if (relogFailed) return true;
-            var ready = MonthlyReloggerTask.GetCurrentCharacterNameWorld().Equals(charName, StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(loginWorld)
-                && GetCurrentWorldName().Equals(loginWorld, StringComparison.OrdinalIgnoreCase)
-                && plugin.IpcClient.TryGetLifestreamBusy(out var busy) && !busy
+            var currentWorld = GetCurrentWorldName();
+            var onMeetingWorld = currentWorld.Equals(loginWorld, StringComparison.OrdinalIgnoreCase);
+            var ready = plugin.IpcClient.TryGetLifestreamBusy(out var busy) && !busy
+                && MonthlyReloggerTask.GetCurrentCharacterNameWorld().Equals(charName, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(currentWorld) && !string.IsNullOrWhiteSpace(loginWorld)
+                && (!worldVisitRequested || onMeetingWorld)
                 && CharacterSafetyHelper.IsCharacterSafeWaitReady();
             if (!ready)
             {
@@ -9364,8 +9368,24 @@ public partial class SlaveWindow
             if (DateTime.UtcNow < nextReadyPassUtc) return false;
             nextReadyPassUtc = DateTime.UtcNow.AddSeconds(1);
             readyPasses++;
-            runner.AddLog($"Xagman: Lifestream relog CharacterSafeWait {readyPasses}/3 for {charName} on {loginWorld}; Lifestream idle.");
+            runner.AddLog($"Xagman: Lifestream relog CharacterSafeWait {readyPasses}/3 for {charName} on {currentWorld}; Lifestream idle.");
             if (readyPasses < 3) return false;
+            if (!onMeetingWorld)
+            {
+                runner.AddLog($"Xagman: {charName} is on {currentWorld}; meeting world is {loginWorld}. Requesting /li {loginWorld} before meetup travel.");
+                EndLoginTravelObservation();
+                worldVisitRequested = true;
+                readyPasses = 0;
+                xagmanExpectedLogout = false;
+                loginTravelFailureToken = ArmXagmanTravelFailure(loginWorld, charName);
+                BeginXagmanLobbyOperation(loginWorld, charName, global::XASlave.Localization.UiMessage.Authored("meeting world visit"),
+                    false, true, completed: () => IsXagmanCurrentLocalCharacter(charName)
+                        && GetCurrentWorldName().Equals(loginWorld, StringComparison.OrdinalIgnoreCase));
+                loginCommandSent = ExecuteXagmanTravelCommandWithExpectedLogout(loginWorld, "meeting world visit");
+                if (!loginCommandSent)
+                    FailLogin(global::XASlave.Localization.UiMessage.Key("S78E44CF31CD7D6D9"));
+                return relogFailed;
+            }
             relogConfirmed = true;
             EndLoginTravelObservation();
             EndXagmanLobbyOperation();
@@ -9594,6 +9614,7 @@ public partial class SlaveWindow
                     if (!plugin.IpcClient.TryGetLifestreamBusy(out var busy) || busy)
                     { FailLogin(global::XASlave.Localization.UiMessage.Key("S02215CC2C694109C")); return; }
                     currentAttempt = capturedAttempt;
+                    worldVisitRequested = false;
                     attemptInterrupted = false;
                     readyPasses = 0;
                     nextReadyPassUtc = DateTime.UtcNow.AddSeconds(1);
@@ -14337,16 +14358,16 @@ public partial class SlaveWindow
             return xagmanTaskRunnerWasActive || !plugin.TaskRunner.IsRunning;
         }
 
+        if (TryConsumeXagmanExpectedTravelLogout(logoutContentId, out var travelContext, out var localCharacter))
+        {
+            plugin.TaskRunner.AddLog($"Xagman: expected logout for outgoing character {localCharacter} observed during {travelContext}; the one-shot window was consumed and the Xagman operation remains active.");
+            return true;
+        }
+
         if (IsXagmanTaskRunnerActive() && xagmanOwnerRelogLogoutFailure is { } failOwnerRelog)
         {
             failOwnerRelog(global::XASlave.Localization.UiMessage.Format("SC7685E3F07F17F43", plugin.LastClientStateLogoutType, plugin.LastClientStateLogoutCode));
             plugin.TaskRunner.AddLog("Xagman: logout contained within owner relog/recovery; preserving the remaining roster.");
-            return true;
-        }
-
-        if (TryConsumeXagmanExpectedTravelLogout(logoutContentId, out var travelContext, out var localCharacter))
-        {
-            plugin.TaskRunner.AddLog($"Xagman: expected logout for outgoing character {localCharacter} observed during {travelContext}; the one-shot window was consumed and the Xagman operation remains active.");
             return true;
         }
 

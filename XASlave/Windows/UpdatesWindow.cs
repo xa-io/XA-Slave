@@ -26,7 +26,10 @@ public sealed class UpdatesWindow : Window
             Header = "v0.0.0.76 - 2026-12-06",
             Lines =
             [
-                "- Fixed ONH trading when a new Tony arrives. Dropbox auto-accept turns on after the third login safety check, or once Tony stops at the configured meeting coordinates.",
+                "- Fixed ONH Dropbox auto-accept: Tony enables it after login safety checks, or upon stopping at the configured meeting coordinates.",
+                "- Fixed Return to FC: ONH honors the setting before character changes and final completion. Connected Xagman also honors it when another client requests a failure recall.",
+                "- Updated ONH relogs: Each character uses the configured meeting world for the run or its region.",
+                "- Fixed meeting-world travel in connected Xagman and ONH: After Lifestream goes idle and three safety checks pass, Xagman verifies the world. If it differs, Xagman requests the correct world once per attempt and repeats the checks there before traveling to the meetup zone.",
             ],
         },
         new VersionEntry

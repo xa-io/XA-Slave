@@ -382,15 +382,13 @@ public partial class SlaveWindow
 
         var charKey = xagmanOnhRunList[xagmanOnhIndex];
         xagmanActiveCharacter = charKey;
-        if (xagmanOnhRegionalMatching)
+        var meetWorld = GetXagmanFixedMeetWorld();
+        if (xagmanOnhRegionalMatching && !TryValidateXagmanRegionalMeetForCharacterMessage(charKey, out meetWorld, out var routeFailure))
         {
-            if (!TryValidateXagmanRegionalMeetForCharacterMessage(charKey, out var meetWorld, out var routeFailure))
-            {
-                FailXagmanOnhRun(routeFailure);
-                return;
-            }
-            SetXagmanActiveMeetDestination(meetWorld, GetXagmanSharedMeetLocation());
+            FailXagmanOnhRun(routeFailure);
+            return;
         }
+        SetXagmanActiveMeetDestination(meetWorld, GetXagmanSharedMeetLocation());
         ResetXagmanOnhCharacterProtocol();
         ClearXagmanExpectedTravelLogoutWindow();
         xagmanOnhSubTaskFailed = false;
@@ -667,7 +665,7 @@ public partial class SlaveWindow
             if (rotateForFull)
                 plugin.TaskRunner.AddLog("Xagman ONH: no more Tony characters to rotate to after filling up.");
             CompleteXagmanOnhRun(rotateForFull ? global::XASlave.Localization.UiMessage.Key("SF2E4827831242F27") : global::XASlave.Localization.UiMessage.Key("SEE16A13BC9967CA3"),
-                finishedRoster: !failed && !incomplete && !rotateForFull, returnedHome: true);
+                finishedRoster: !failed && !incomplete && !rotateForFull, runCompletionActions: true);
             return;
         }
         SetXagmanOnhPhase(XagmanOnhPhase.StartCharacter);
@@ -695,7 +693,7 @@ public partial class SlaveWindow
             InvalidateXagmanTradeCapacityForecast();
     }
 
-    private void CompleteXagmanOnhRun(global::XASlave.Localization.UiMessage reason, bool finishedRoster, bool returnedHome = false)
+    private void CompleteXagmanOnhRun(global::XASlave.Localization.UiMessage reason, bool finishedRoster, bool runCompletionActions = false)
     {
         var fullySuccessful = finishedRoster && plugin.TaskRunner.IncompleteCharacters.Count == 0 && plugin.TaskRunner.FailedCharacters.Count == 0
             && onhFailedOwners.Count == 0
@@ -707,7 +705,7 @@ public partial class SlaveWindow
         SetXagmanOnhPhase(XagmanOnhPhase.Completed);
         AutoCleanXagmanQueueResults();
         var cfg = plugin.Configuration;
-        if (!returnedHome || !(cfg.XagmanLogoutOnComplete || cfg.XagmanKillGameOnComplete || cfg.XagmanEnableArMultiOnComplete))
+        if (!runCompletionActions || !(cfg.XagmanLogoutOnComplete || cfg.XagmanKillGameOnComplete || cfg.XagmanEnableArMultiOnComplete))
         {
             StopXagmanTask(closeMiniOnSuccess: fullySuccessful, refreshCompletionDatabase: true);
             return;

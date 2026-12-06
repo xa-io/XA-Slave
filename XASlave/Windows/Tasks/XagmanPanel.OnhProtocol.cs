@@ -291,6 +291,13 @@ public partial class SlaveWindow
         CleanupXagmanDropboxTradeAttempt(global::XASlave.Localization.UiMessage.Key("S0628F92194C44786"));
         if (plugin.IpcClient.DropboxIsBusy())
         { FailXagmanOnhRun(global::XASlave.Localization.UiMessage.Key("S246F51001770EE35")); return; }
+        if (!xagmanRunning || onhCollectionHeld) return;
+        if (!plugin.Configuration.XagmanAutoReturnToFc)
+        {
+            plugin.TaskRunner.AddLog($"Xagman ONH: skipping FC return for {xagmanActiveCharacter} because Return to FC is off.");
+            FinishXagmanOnhCharacter(failed, incomplete, rotate);
+            return;
+        }
         var steps = new List<TaskStep>();
         AddXagmanTeleportSteps(steps, global::XASlave.Localization.UiMessage.Key("S64EE74CBF4FDAAF0"), () => "fc", plugin.TaskRunner, null, true,
             () => { xagmanStatus = XagmanStatus.ReturningHome; xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage, global::XASlave.Localization.UiMessage.Format("SA9F0BA7C25CD7E82", xagmanActiveCharacter)); },
