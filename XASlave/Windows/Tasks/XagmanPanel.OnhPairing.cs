@@ -33,7 +33,13 @@ public partial class SlaveWindow
     }
 
 
-    private sealed record OnhSighting(uint EntityId, DateTime FirstSeen, Vector3 Position, bool Moving);
+    private const float OnhMovementToleranceSquared = 0.01f;
+    private const int OnhStationaryChecksRequired = 3;
+    private sealed record OnhSighting(uint EntityId, DateTime FirstSeen, Vector3 Position, bool Moving)
+    {
+        public Vector3? TradeRangeAnchor { get; init; }
+        public int StationaryChecks { get; init; }
+    }
     private readonly Dictionary<string, OnhSighting> onhSightings = new(StringComparer.OrdinalIgnoreCase);
     private DateTime onhNextScan;
     private uint onhPairPartnerEntityId;
@@ -61,11 +67,21 @@ public partial class SlaveWindow
                 onhSightings.Remove(key);
                 continue;
             }
-            if (!onhSightings.TryGetValue(key, out var prior) || actor.EntityId != prior.EntityId)
-                onhSightings[key] = new(actor.EntityId, now, actor.Position, true);
-            else
-                onhSightings[key] = prior with { Position = actor.Position,
-                    Moving = Vector3.DistanceSquared(prior.Position, actor.Position) > 0.01f };
+            var position = actor.Position;
+            var sighting = onhSightings.TryGetValue(key, out var prior) && actor.EntityId == prior.EntityId
+                ? prior with { Position = position, Moving = Vector3.DistanceSquared(prior.Position, position) > OnhMovementToleranceSquared }
+                : new OnhSighting(actor.EntityId, now, position, true);
+            if (xagmanCustomMeetingEnabled && xagmanActiveRole == XagmanRole.FranchiseOwner)
+            {
+                var inRange = Vector3.Distance(local.Position, position) <= XagmanOnhTradeStopDistance;
+                // Keep the first position so small movements cannot accumulate across samples.
+                if (inRange && !sighting.Moving && sighting.TradeRangeAnchor is { } anchor
+                    && Vector3.DistanceSquared(anchor, position) <= OnhMovementToleranceSquared)
+                    sighting = sighting with { StationaryChecks = Math.Min(sighting.StationaryChecks + 1, OnhStationaryChecksRequired) };
+                else
+                    sighting = sighting with { TradeRangeAnchor = inRange ? position : null, StationaryChecks = 0 };
+            }
+            onhSightings[key] = sighting;
         }
         return true;
     }
@@ -94,6 +110,8 @@ public partial class SlaveWindow
         if (onhApproachTarget != 0 && onhApproachTarget != actor.EntityId) StopOnhApproach();
         var approach = GetOnhApproach((DateTime.UtcNow - candidate.Value.FirstSeen).TotalSeconds,
             candidate.Value.Moving, xagmanCustomMeetingEnabled, Vector3.Distance(local.Position, actor.Position));
+        if (xagmanCustomMeetingEnabled && candidate.Value.StationaryChecks < OnhStationaryChecksRequired)
+            approach = OnhApproach.Wait;
         if (approach != OnhApproach.Trade)
         {
             onhEmptyVisitSince = default;

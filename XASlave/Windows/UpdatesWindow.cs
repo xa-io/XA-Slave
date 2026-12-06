@@ -23,13 +23,29 @@ public sealed class UpdatesWindow : Window
     {
         new VersionEntry
         {
+            Header = "v0.0.0.78 - 2026-12-06",
+            Lines =
+            [
+                "- Updated Prep Logistics to retry relogs that never start, verify the destination world and zone before unchecking a character, and continue through the roster. Right-click the character table to show or hide Xagman columns.",
+                "- Updated ONH trading with custom meeting coordinates. Once Tony is within 6 yalms, the Franchise Owner checks Tony's position once per second and waits for three stationary checks before trading. Movement or leaving range resets the count.",
+            ],
+        },
+        new VersionEntry
+        {
+            Header = "v0.0.0.77 - 2026-12-06",
+            Lines =
+            [
+                "- Fixed Return to FC: ONH honors the setting before switching characters and at final completion. With it off, ONH skips the FC trip and proceeds to the next character or the saved completion actions. Connected Xagman also honors the setting when another client requests a failure recall.",
+                "- Updated ONH relogs: Each character uses the configured meeting world for the run, or its region's meeting world when regional matching is enabled.",
+                "- Fixed Xagman meeting-world travel: Connected Xagman and ONH wait for Lifestream to go idle, complete three safety checks, then confirm the meeting world. If the character is on the wrong world, Xagman requests the correct world once per attempt and repeats the checks there before traveling to the meetup zone.",
+            ],
+        },
+        new VersionEntry
+        {
             Header = "v0.0.0.76 - 2026-12-06",
             Lines =
             [
-                "- Fixed ONH Dropbox auto-accept: Tony enables it after login safety checks, or upon stopping at the configured meeting coordinates.",
-                "- Fixed Return to FC: ONH honors the setting before character changes and final completion. Connected Xagman also honors it when another client requests a failure recall.",
-                "- Updated ONH relogs: Each character uses the configured meeting world for the run or its region.",
-                "- Fixed meeting-world travel in connected Xagman and ONH: After Lifestream goes idle and three safety checks pass, Xagman verifies the world. If it differs, Xagman requests the correct world once per attempt and repeats the checks there before traveling to the meetup zone.",
+                "- Fixed ONH Dropbox auto-accept: Without meeting coordinates, each Tony enables auto-accept after the third login safety check. With coordinates set, Tony enables it upon reaching the meeting point and stopping, ready for an approved FO's first trade.",
             ],
         },
         new VersionEntry
@@ -37,10 +53,14 @@ public sealed class UpdatesWindow : Window
             Header = "v0.0.0.75 - 2026-12-06",
             Lines =
             [
-                "- Updated ONH capacity forecasts on both clients. FO exports estimated delivery slots per character and Tony exports free bag slots. Both sides compare roster totals and flag shortages before trading. FO item lists support Give rules only.",
-                "- Changed Outside Network Helper to delivery only. Franchise Owners give planned items and Tony receives from approved owners. ONH uses no chat messages or gil handshakes. Update both clients.",
-                "- ONH detects approved characters within 100 yalms, waits five seconds after sighting, then checks movement and range once per second. With meeting coordinates set, FO waits within six yalms to trade. Without coordinates, FO approaches a stationary Tony.",
-                "- After an interrupted delivery, FO keeps the undelivered items and waits for another approved Tony. Tony marks a delivery complete after 15 seconds without further trading.",
+                "- Updated Xagman > Outside Network Helper: Franchise Owners (FOs) only give items, and Tonys only receive from approved FOs. ONH sends no chat messages or gil handshakes.",
+                "- Updated ONH partner detection: FO detects approved Tonys within 100 yalms, waits 5 seconds for loading, then checks movement and distance every second.",
+                "- Updated ONH meeting coordinates: With coordinates set, FO waits for Tony to come within 6 yalms. Without coordinates, FO approaches a stationary Tony.",
+                "- Updated ONH trade recovery: After a rejected delivery, FO skips that Tony for the rest of the run and carries the remaining items to the next approved Tony.",
+                "- Updated ONH completion: Tony marks an FO complete after 15 seconds without further trading. Each new trade window resets the timer.",
+                "- Updated ONH Shared Item List: FOs have a separate Give-only list. Existing Give rules and compatible Balance-at-zero rules carry over. Connected Xagman keeps its own settings.",
+                "- Updated ONH roster exports: Each FO exports its estimated delivery slots, and each Tony exports its free bag slots. Update both clients and exchange fresh rosters.",
+                "- Updated Trade Capacity Forecast: Both clients warn when the selected Tonys have too few free slots for the FOs' planned deliveries. Regional matching checks each region separately. Missing inventory data stays visible alongside measured totals.",
             ],
         },
         new VersionEntry

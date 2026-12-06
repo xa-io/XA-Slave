@@ -173,23 +173,20 @@ public partial class SlaveWindow
         ImGui.InputTextWithHint("##prepLogisticsSearch", global::XASlave.Localization.UiLocale.Get("SF62AB4CE4380C1B9"), ref prepLogisticsSearchFilter, 128);
         ImGui.Spacing();
 
-        using (var imguiScope171 = ImRaii.Table("PrepLogisticsCharTable", 7,
-            ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Sortable | ImGuiTableFlags.Resizable,
+        ImGui.TextDisabled(global::XASlave.Localization.UiLocale.Get("S91A6789C4B36A6C6"));
+        using (var imguiScope171 = ImRaii.Table("PrepLogisticsCharTable.ColumnsV2", 15,
+            ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.ScrollX | ImGuiTableFlags.Sortable | ImGuiTableFlags.Resizable | ImGuiTableFlags.Hideable | ImGuiTableFlags.ContextMenuInBody | ImGuiTableFlags.Reorderable,
             ScaledVector(0f, 250f)))
         if (imguiScope171)
         {
-            global::XASlave.Localization.UiNative.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, Scale(30f));
-            global::XASlave.Localization.UiNative.TableSetupColumn("#", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.DefaultSort, Scale(30f));
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S1405A63E8A78B85C"), ImGuiTableColumnFlags.WidthStretch);
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S78AE647DC5544D22"), ImGuiTableColumnFlags.WidthFixed, Scale(90f));
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("SFE1780A6B87DF813"), ImGuiTableColumnFlags.WidthFixed, Scale(120f));
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S18BE9C4A127B0581"), ImGuiTableColumnFlags.WidthFixed, Scale(70f));
-            global::XASlave.Localization.UiNative.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, Scale(25f));
-            ImGui.TableSetupScrollFreeze(0, 1);
+            global::XASlave.Localization.UiNative.TableSetupColumn("#", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.DefaultSort, Scale(30f), 100u);
+            SetupCharacterRosterColumns("prepLogistics", Scale(180f));
+            ImGui.TableSetupScrollFreeze(2, 1);
             global::XASlave.Localization.UiNative.TableHeadersRow();
 
+            xagmanSubmarineRates = SubmarineBuildSupply.GetEffectiveRates(cfg.SubmarineBuildConsumptionRates);
             var charInfo = cfg.ReloggerCharacterInfo;
-            var filtered = new List<(int OrigIdx, string CharName, string World, string RegionDc, ReloggerCharacterData? Info)>();
+            var filtered = new List<(int OrigIdx, string CharacterName, string World, string Region, string DataCenter, ReloggerCharacterData? Info)>();
             for (var idx = 0; idx < chars.Count; idx++)
             {
                 var charName = chars[idx];
@@ -208,39 +205,19 @@ public partial class SlaveWindow
                     continue;
 
                 charInfo.TryGetValue(charName, out var info);
-                filtered.Add((idx, charName, world, regionDc, info));
+                var worldInfo = WorldData.GetByName(world);
+                filtered.Add((idx, charName, world, worldInfo?.Region ?? "Unknown", worldInfo?.DataCenter ?? "Unknown", info));
             }
 
-            var sortSpecs = ImGui.TableGetSortSpecs();
-            if (sortSpecs.SpecsDirty) sortSpecs.SpecsDirty = false;
-            if (sortSpecs.SpecsCount > 0)
-            {
-                unsafe
-                {
-                    var spec = sortSpecs.Specs;
-                    var colIdx = spec.ColumnIndex;
-                    var ascending = spec.SortDirection == ImGuiSortDirection.Ascending;
-                    filtered.Sort((a, b) =>
-                    {
-                        var cmp = colIdx switch
-                        {
-                            1 => a.OrigIdx.CompareTo(b.OrigIdx),
-                            2 => string.Compare(a.CharName, b.CharName, StringComparison.OrdinalIgnoreCase),
-                            3 => string.Compare(a.World, b.World, StringComparison.OrdinalIgnoreCase),
-                            4 => string.Compare(a.RegionDc, b.RegionDc, StringComparison.OrdinalIgnoreCase),
-                            5 => (a.Info?.MainInventoryFreeSlots ?? 0).CompareTo(b.Info?.MainInventoryFreeSlots ?? 0),
-                            _ => a.OrigIdx.CompareTo(b.OrigIdx),
-                        };
-                        return ascending ? cmp : -cmp;
-                    });
-                }
-            }
+            SortCharacterRoster(filtered);
 
             var displayIndex = 0;
-            foreach (var (i, charName, world, regionDc, info) in filtered)
+            foreach (var (i, charName, _, region, dataCenter, info) in filtered)
             {
                 displayIndex++;
                 ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                ImGui.Text(displayIndex.ToString());
                 ImGui.TableNextColumn();
                 var selected = prepLogisticsSelectedIndices.Contains(i);
                 if (ImGui.Checkbox($"##prepLogisticsSel{i}", ref selected))
@@ -249,24 +226,9 @@ public partial class SlaveWindow
                     else prepLogisticsSelectedIndices.Remove(i);
                 }
 
-                ImGui.TableNextColumn();
-                ImGui.Text(displayIndex.ToString());
-
-                ImGui.TableNextColumn();
-                ImGui.Text(GetDisplayCharacterKey(charName, anonymizeCharacters));
-
-                ImGui.TableNextColumn();
-                ImGui.TextDisabled(GetDisplayWorldFromKey(charName, anonymizeCharacters));
-
-                ImGui.TableNextColumn();
-                ImGui.TextDisabled(regionDc);
-
-                ImGui.TableNextColumn();
-                var inventoryLabel = GetInventoryFreeSlotsLabel(info);
-                if (!string.IsNullOrEmpty(inventoryLabel))
-                    ImGui.TextDisabled(inventoryLabel);
-                else
-                    ImGui.TextDisabled("-");
+                ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
+                ImGui.Text(GetDisplayCharacterName(charName, anonymizeCharacters));
+                DrawCharacterRosterCells(region, dataCenter, charName, anonymizeCharacters, info);
 
                 ImGui.TableNextColumn();
                 using (ImRaii.PushColor(ImGuiCol.Text, new Vector4(1.0f, 0.4f, 0.4f, 1.0f)))
@@ -563,6 +525,7 @@ public partial class SlaveWindow
     {
         var steps = new List<TaskStep>();
         var targetDestination = GetPrepLogisticsDestinationLabel(targetWorld, targetAetheryte);
+        var targetZone = GetPrepLogisticsAetheryteZoneName(targetAetheryte);
         var lifestreamDestination = BuildPrepLogisticsDestinationCommand(targetWorld, targetAetheryte);
         steps.Add(new TaskStep
         {
@@ -582,8 +545,23 @@ public partial class SlaveWindow
             var charName = characters[i];
             var charIndex = i + 1;
             var charTotal = characters.Count;
-            var relogFailed = false;
-            var skipTravel = false;
+            var failed = false;
+            var attempts = 0;
+            long lastRequestAt = 0;
+            var requestDispatched = false;
+
+            bool IsTargetCharacter() => MonthlyReloggerTask.GetCurrentCharacterNameWorld().Equals(charName, StringComparison.OrdinalIgnoreCase);
+            bool TravelIdle() => plugin.IpcClient.TryGetLifestreamBusy(out var busy) && !busy;
+            bool AtDestination() => GetCurrentWorldName().Equals(targetWorld, StringComparison.OrdinalIgnoreCase)
+                && (string.IsNullOrWhiteSpace(targetAetheryte)
+                    || GetCurrentLocationName().Equals(string.IsNullOrWhiteSpace(targetZone) ? targetAetheryte : targetZone, StringComparison.OrdinalIgnoreCase));
+
+            void Fail(string reason)
+            {
+                failed = true;
+                runner.RecordFailedCharacter(charName);
+                runner.AddLog($"Prep Logistics: {charName} remains checked. {reason}");
+            }
 
             steps.Add(new TaskStep
             {
@@ -600,158 +578,100 @@ public partial class SlaveWindow
             steps.Add(new TaskStep
             {
                 NameMessage = global::XASlave.Localization.UiMessage.Format("S57020E1FC3DE71E4", charName),
-                OnEnter = () =>
+                IsComplete = () =>
                 {
-                    var current = MonthlyReloggerTask.GetCurrentCharacterNameWorld();
-                    if (current.Equals(charName, StringComparison.OrdinalIgnoreCase))
+                    if (IsTargetCharacter())
+                        return true;
+
+                    // Once logout starts, give the login its own timeout without issuing another command.
+                    var loaded = Plugin.PlayerState.IsLoaded && Plugin.ObjectTable.LocalPlayer != null;
+                    if (requestDispatched && !loaded)
                     {
-                        runner.AddLog($"Already logged in as {charName}.");
-                        return;
+                        runner.AddLog($"Logout observed; waiting for {charName} to load.");
+                        return true;
                     }
 
-                    runner.AddLog($"Relogging to {charName}...");
-                    ChatHelper.SendMessage($"/ays relog {charName}");
+                    if (!TravelIdle() || !plugin.IpcClient.TryGetAutoRetainerBusy(out var busy) || busy
+                        || (loaded && !CharacterSafetyHelper.IsCharacterSafeWaitReady())
+                        || (!loaded && !plugin.IpcClient.AutoRetainerPluginStateCanAutoLogin()))
+                        return false;
+
+                    if (attempts > 0 && Environment.TickCount64 - lastRequestAt < 15000)
+                        return false;
+                    if (attempts == 3)
+                    {
+                        Fail("AutoRetainer did not start the relog after three requests.");
+                        return true;
+                    }
+
+                    attempts++;
+                    lastRequestAt = Environment.TickCount64;
+                    runner.AddLog($"Relogging to {charName} (attempt {attempts}/3)...");
+                    var sent = ChatHelper.TrySend($"/ays relog {charName}");
+                    requestDispatched |= sent;
+                    if (!sent)
+                        runner.AddLog($"Could not dispatch the relog command for {charName}.");
+                    return !loaded && sent;
                 },
-                IsComplete = () => MonthlyReloggerTask.GetCurrentCharacterNameWorld().Equals(charName, StringComparison.OrdinalIgnoreCase)
-                    && CharacterSafetyHelper.IsCharacterSafeWaitReady(),
-                TimeoutSec = 600f,
-                MaxRetries = 2,
-                OnTimeout = () =>
-                {
-                    relogFailed = true;
-                    runner.RecordFailedCharacter(charName);
-                    runner.AddLog($"FAILED: Could not relog to {charName} after 3 attempt(s). Skipping travel.");
-                },
+                TimeoutSec = 90f,
+                OnTimeout = () => Fail("Timed out waiting for a safe relog handoff."),
             });
 
-            foreach (var sw in MonthlyReloggerTask.BuildCharacterSafeWait3Pass(global::XASlave.Localization.UiMessage.Format("S9758F6F2B7D1B780", charName), 30f))
+            steps.Add(new TaskStep
             {
-                var origComplete = sw.IsComplete;
-                steps.Add(new TaskStep
-                {
-                    NameMessage = sw.NameMessage,
-                    OnEnter = sw.OnEnter,
-                    IsComplete = () => relogFailed || origComplete(),
-                    TimeoutSec = sw.TimeoutSec,
-                    HasTimedOut = sw.HasTimedOut,
-                });
-            }
+                NameMessage = global::XASlave.Localization.UiMessage.Format("S9758F6F2B7D1B780", charName),
+                ShouldSkip = () => failed,
+                IsComplete = () => IsTargetCharacter() && CharacterSafetyHelper.IsCharacterSafeWaitReady(),
+                TimeoutSec = 300f,
+                OnTimeout = () => Fail("Timed out waiting for the requested character to load."),
+            });
+
+            foreach (var step in MonthlyReloggerTask.BuildCharacterSafeWait3Pass(global::XASlave.Localization.UiMessage.Format("S9758F6F2B7D1B780", charName), 30f))
+                steps.Add(MonthlyReloggerTask.WithSkip(step, () => failed));
 
             steps.Add(new TaskStep
             {
                 NameMessage = global::XASlave.Localization.UiMessage.Format("S877680ABD5DA350E", targetDestination, charName),
-                OnEnter = () =>
-                {
-                    if (relogFailed)
-                        return;
-
-                    var currentWorld = GetCurrentWorldName();
-                    var currentLocation = GetCurrentLocationName();
-                    var alreadyOnTargetWorld = currentWorld.Equals(targetWorld, StringComparison.OrdinalIgnoreCase);
-                    var hasTargetAetheryte = !string.IsNullOrWhiteSpace(targetAetheryte);
-
-                    if (alreadyOnTargetWorld && (!hasTargetAetheryte || currentLocation.Equals(targetAetheryte, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        skipTravel = true;
-                        runner.AddLog(hasTargetAetheryte
-                            ? $"Already at {targetDestination}; skipping travel."
-                            : $"Already on {targetWorld}; skipping world travel.");
-                        return;
-                    }
-
-                    if (alreadyOnTargetWorld && hasTargetAetheryte)
-                    {
-                        var targetZone = GetPrepLogisticsAetheryteZoneName(targetAetheryte);
-                        if (!string.IsNullOrWhiteSpace(targetZone)
-                            && currentLocation.Equals(targetZone, StringComparison.OrdinalIgnoreCase))
-                        {
-                            runner.AddLog($"Already on {targetWorld} in zone '{targetZone}'; treating destination as reached.");
-                            skipTravel = true;
-                            return;
-                        }
-                    }
-
-                    runner.AddLog($"Traveling to {targetDestination} via Lifestream...");
-                    plugin.IpcClient.LifestreamExecuteCommand(lifestreamDestination);
-                },
-                IsComplete = () => true,
-                TimeoutSec = 2f,
-            });
-
-            steps.Add(MonthlyReloggerTask.MakeDelay(global::XASlave.Localization.UiMessage.Format("S565D32CD1789D48F", charName), 1.0f));
-
-            steps.Add(new TaskStep
-            {
-                NameMessage = global::XASlave.Localization.UiMessage.Format("SEB48E1B135B01FD3", charName),
+                ShouldSkip = () => failed,
                 IsComplete = () =>
                 {
-                    if (relogFailed || skipTravel)
-                        return true;
+                    if (!IsTargetCharacter() || !CharacterSafetyHelper.IsCharacterSafeWaitReady() || !TravelIdle())
+                        return false;
 
-                    try { return plugin.IpcClient.LifestreamIsBusy(); }
-                    catch { return true; }
+                    if (!AtDestination())
+                    {
+                        runner.AddLog($"Traveling to {targetDestination} via Lifestream...");
+                        if (!plugin.IpcClient.LifestreamExecuteCommand(lifestreamDestination))
+                            Fail("Could not dispatch the Lifestream travel command.");
+                    }
+                    return true;
                 },
-                TimeoutSec = 10f,
+                TimeoutSec = 30f,
+                OnTimeout = () => Fail("Timed out waiting to start travel."),
             });
 
-            steps.Add(new TaskStep
-            {
-                NameMessage = global::XASlave.Localization.UiMessage.Format("S242514319CDF7151", charName),
-                IsComplete = () =>
-                {
-                    if (relogFailed || skipTravel)
-                        return true;
-
-                    try { return !plugin.IpcClient.LifestreamIsBusy(); }
-                    catch { return true; }
-                },
-                TimeoutSec = 120f,
-            });
-
-            foreach (var sw in MonthlyReloggerTask.BuildCharacterSafeWait3Pass(global::XASlave.Localization.UiMessage.Format("S0282E5398BFB6417", charName), 30f))
-            {
-                var origComplete = sw.IsComplete;
-                steps.Add(new TaskStep
-                {
-                    NameMessage = sw.NameMessage,
-                    OnEnter = sw.OnEnter,
-                    IsComplete = () => relogFailed || origComplete(),
-                    TimeoutSec = sw.TimeoutSec,
-                    HasTimedOut = sw.HasTimedOut,
-                });
-            }
-
+            long? readySince = null;
             steps.Add(new TaskStep
             {
                 NameMessage = global::XASlave.Localization.UiMessage.Format("SF4773A51334A546E", charName),
-                OnEnter = () =>
+                ShouldSkip = () => failed,
+                IsComplete = () =>
                 {
-                    if (relogFailed)
-                        return;
+                    if (!IsTargetCharacter() || !TravelIdle() || !CharacterSafetyHelper.IsCharacterSafeWaitReady() || !AtDestination())
+                    {
+                        readySince = null;
+                        return false;
+                    }
 
-                    var currentWorld = GetCurrentWorldName();
-                    if (currentWorld.Equals(targetWorld, StringComparison.OrdinalIgnoreCase))
-                    {
-                        if (string.IsNullOrWhiteSpace(targetAetheryte))
-                        {
-                            runner.AddLog($"Confirmed {charName} is now on {targetWorld}.");
-                        }
-                        else
-                        {
-                            var targetZone = GetPrepLogisticsAetheryteZoneName(targetAetheryte);
-                            if (!string.IsNullOrWhiteSpace(targetZone))
-                                runner.AddLog($"Confirmed {charName} is now on {targetWorld}. Target location '{targetAetheryte}' maps to zone '{targetZone}'.");
-                            else
-                                runner.AddLog($"Confirmed {charName} is now on {targetWorld}. Target location was '{targetAetheryte}'.");
-                        }
-                    }
-                    else
-                    {
-                        runner.AddLog($"WARNING: Expected world '{targetWorld}', but current location is '{GetCurrentPrepLogisticsLocationLabel()}'.");
-                    }
+                    readySince ??= Environment.TickCount64;
+                    if (Environment.TickCount64 - readySince.Value < 2000)
+                        return false;
+
+                    runner.AddLog($"Confirmed {charName} at {GetCurrentPrepLogisticsLocationLabel()} for {targetDestination}.");
+                    return true;
                 },
-                IsComplete = () => true,
-                TimeoutSec = 1f,
+                TimeoutSec = 180f,
+                OnTimeout = () => Fail($"Arrival at {targetDestination} was not confirmed. Current location: {GetCurrentPrepLogisticsLocationLabel()}."),
             });
 
             steps.Add(new TaskStep
@@ -761,13 +681,8 @@ public partial class SlaveWindow
                 {
                     runner.CompletedItems = Math.Min(runner.CompletedItems + 1, runner.TotalItems);
 
-                    if (relogFailed)
-                    {
-                        runner.AddLog($"Prep Logistics: leaving {charName} checked because the relog failed.");
-                        return;
-                    }
-
-                    UncheckPrepLogisticsCharacter(charName, runner);
+                    if (!failed)
+                        prepLogisticsCompletedCharacterQueue.Enqueue(charName);
                 },
                 IsComplete = () => true,
                 TimeoutSec = 1f,
@@ -854,8 +769,4 @@ public partial class SlaveWindow
             : $"{currentWorld}, {currentLocation}";
     }
 
-    private void UncheckPrepLogisticsCharacter(string characterName, TaskRunner runner)
-    {
-        prepLogisticsCompletedCharacterQueue.Enqueue(characterName);
-    }
 }

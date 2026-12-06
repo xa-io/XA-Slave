@@ -919,20 +919,7 @@ public partial class SlaveWindow
             ScaledVector(0f, 175f)))
         if (imguiScope836)
         {
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S1405A63E8A78B85C"), ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.NoHide, 0f, (uint)XagmanRosterColumn.Character);
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("SD3A008EF1335692D"), ImGuiTableColumnFlags.WidthFixed, Scale(65f), (uint)XagmanRosterColumn.Region);
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S730DA5D73C76044B"), ImGuiTableColumnFlags.WidthFixed, Scale(95f), (uint)XagmanRosterColumn.DataCenter);
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S5733E35FD7609001"), ImGuiTableColumnFlags.WidthFixed, Scale(95f), (uint)XagmanRosterColumn.Homeworld);
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S758F487FE8E9FCC5"), ImGuiTableColumnFlags.WidthFixed, Scale(80f), (uint)XagmanRosterColumn.Inventory);
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S1C41C2A178AA300D"), ImGuiTableColumnFlags.WidthFixed, Scale(95f), (uint)XagmanRosterColumn.Gil);
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("SFBBBF4992FA5817C"), ImGuiTableColumnFlags.WidthFixed, Scale(90f), (uint)XagmanRosterColumn.Treasure);
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S1CD93608DEB92CF9"), ImGuiTableColumnFlags.WidthFixed, Scale(50f), (uint)XagmanRosterColumn.Kits);
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("SCA604D552D44CFD4"), ImGuiTableColumnFlags.WidthFixed, Scale(55f), (uint)XagmanRosterColumn.Tanks);
-            global::XASlave.Localization.UiNative.TableSetupColumn((global::XASlave.Localization.UiLocale.Native("S3F91391122918036") + "##xagmanTonyRetainers"), ImGuiTableColumnFlags.WidthFixed, Scale(72f), (uint)XagmanRosterColumn.Retainers);
-            global::XASlave.Localization.UiNative.TableSetupColumn((global::XASlave.Localization.UiLocale.Native("S358FD9EED262500E") + "##xagmanTonySubmarines"), ImGuiTableColumnFlags.WidthFixed, Scale(84f), (uint)XagmanRosterColumn.Submarines);
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S5A79B9596F4EDE06"), ImGuiTableColumnFlags.WidthFixed, Scale(65f), (uint)XagmanRosterColumn.Restock);
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S6A3FE8876B563B46"), ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.DefaultHide, Scale(240f), (uint)XagmanRosterColumn.Builds);
-            global::XASlave.Localization.UiNative.TableSetupColumn((global::XASlave.Localization.UiLocale.Native("SE2D0A54968EAD24E") + "##xagmanTonyDelete"), ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort | ImGuiTableColumnFlags.NoHide | ImGuiTableColumnFlags.NoHeaderLabel, Scale(30f), (uint)XagmanRosterColumn.Delete);
+            SetupCharacterRosterColumns("xagmanTony");
             ImGui.TableSetupScrollFreeze(0, 1);
             global::XASlave.Localization.UiNative.TableHeadersRow();
 
@@ -949,47 +936,7 @@ public partial class SlaveWindow
                 filtered.Add((i, charName, world, worldInfo?.Region ?? "Unknown", worldInfo?.DataCenter ?? "Unknown", info));
             }
 
-            var sortSpecs = ImGui.TableGetSortSpecs();
-            if (sortSpecs.SpecsDirty)
-                sortSpecs.SpecsDirty = false;
-            if (sortSpecs.SpecsCount > 0)
-            {
-                unsafe
-                {
-                    var spec = sortSpecs.Specs;
-                    var column = (XagmanRosterColumn)spec.ColumnUserID;
-                    var ascending = spec.SortDirection == ImGuiSortDirection.Ascending;
-                    filtered.Sort((a, b) =>
-                    {
-                        var cmp = column switch
-                        {
-                            XagmanRosterColumn.Character => string.Compare(a.CharacterName, b.CharacterName, StringComparison.OrdinalIgnoreCase),
-                            XagmanRosterColumn.Region => (WorldData.GetSweepOrdinalForWorld(a.World) / 100).CompareTo(WorldData.GetSweepOrdinalForWorld(b.World) / 100),
-                            XagmanRosterColumn.DataCenter => WorldData.GetSweepOrdinalForWorld(a.World).CompareTo(WorldData.GetSweepOrdinalForWorld(b.World)),
-                            XagmanRosterColumn.Homeworld => string.Compare(a.World, b.World, StringComparison.OrdinalIgnoreCase),
-                            XagmanRosterColumn.Inventory => (a.Info?.MainInventoryFreeSlots ?? 0).CompareTo(b.Info?.MainInventoryFreeSlots ?? 0),
-                            XagmanRosterColumn.Gil => (a.Info?.Gil ?? 0).CompareTo(b.Info?.Gil ?? 0),
-                            XagmanRosterColumn.Treasure => (a.Info?.TreasureValue ?? 0).CompareTo(b.Info?.TreasureValue ?? 0),
-                            XagmanRosterColumn.Kits => (a.Info?.MagitekRepairKits ?? 0).CompareTo(b.Info?.MagitekRepairKits ?? 0),
-                            XagmanRosterColumn.Tanks => (a.Info?.CeruleumTanks ?? 0).CompareTo(b.Info?.CeruleumTanks ?? 0),
-                            XagmanRosterColumn.Retainers => GetXagmanRegisteredAutoRetainerCount(a.Info, submarines: false).CompareTo(GetXagmanRegisteredAutoRetainerCount(b.Info, submarines: false)),
-                            XagmanRosterColumn.Submarines => GetXagmanRegisteredAutoRetainerCount(a.Info, submarines: true).CompareTo(GetXagmanRegisteredAutoRetainerCount(b.Info, submarines: true)),
-                            XagmanRosterColumn.Builds => string.Compare(GetXagmanBuildsLabel(a.Info), GetXagmanBuildsLabel(b.Info), StringComparison.Ordinal),
-                            XagmanRosterColumn.Restock => (GetXagmanRestockDays(a.Info) ?? int.MaxValue).CompareTo(GetXagmanRestockDays(b.Info) ?? int.MaxValue),
-                            _ => a.OrigIdx.CompareTo(b.OrigIdx),
-                        };
-
-                        if (cmp == 0)
-                        {
-                            cmp = string.Compare(a.CharacterName, b.CharacterName, StringComparison.OrdinalIgnoreCase);
-                            if (cmp == 0)
-                                cmp = a.OrigIdx.CompareTo(b.OrigIdx);
-                        }
-
-                        return ascending ? cmp : -cmp;
-                    });
-                }
-            }
+            SortCharacterRoster(filtered);
 
             foreach (var row in filtered)
             {
@@ -1008,32 +955,7 @@ public partial class SlaveWindow
                 }
                 ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
                 DrawXagmanRelogCharacterName(displayName, charName);
-                ImGui.TableNextColumn();
-                ImGui.TextDisabled(row.Region == "Unknown" ? global::XASlave.Localization.UiLocale.Get("SB764CDC0EAB71374") : row.Region);
-                ImGui.TableNextColumn();
-                ImGui.TextDisabled(row.DataCenter == "Unknown" ? global::XASlave.Localization.UiLocale.Get("SB764CDC0EAB71374") : row.DataCenter);
-                ImGui.TableNextColumn();
-                var homeworld = GetDisplayWorldFromKey(charName, anonymizeTonyCharacters);
-                ImGui.TextDisabled(((string.IsNullOrWhiteSpace(homeworld) ? global::XASlave.Localization.UiMessage.Key("SB764CDC0EAB71374") : global::XASlave.Localization.UiMessage.Raw(homeworld))).Display);
-                ImGui.TableNextColumn();
-                var inventoryLabel = GetInventoryFreeSlotsLabel(info);
-                if (!string.IsNullOrWhiteSpace(inventoryLabel))
-                    ImGui.TextDisabled(inventoryLabel);
-                else
-                    ImGui.TextDisabled((global::XASlave.Localization.UiMessage.Key("S3973E022E93220F9")).Display);
-                ImGui.TableNextColumn();
-                if (info != null && info.Gil > 0)
-                    ImGui.TextDisabled(info.Gil.ToString("N0", CultureInfo.InvariantCulture));
-                else
-                    ImGui.TextDisabled((global::XASlave.Localization.UiMessage.Key("S3973E022E93220F9")).Display);
-                DrawXagmanCharacterCountCell(info?.TreasureValue ?? 0);
-                DrawXagmanCharacterCountCell(info?.MagitekRepairKits ?? 0);
-                DrawXagmanCharacterCountCell(info?.CeruleumTanks ?? 0);
-                DrawXagmanAutoRetainerCountCell(GetXagmanRegisteredAutoRetainerCount(info, submarines: false), (global::XASlave.Localization.UiMessage.Key("S6BD8FAB90EB8E022")).Display);
-                DrawXagmanAutoRetainerCountCell(GetXagmanRegisteredAutoRetainerCount(info, submarines: true), (global::XASlave.Localization.UiMessage.Key("S3A48C2443B07FAA2")).Display);
-                DrawXagmanRestockCell(info);
-                ImGui.TableNextColumn();
-                ImGui.TextDisabled(GetXagmanBuildsLabel(info));
+                DrawCharacterRosterCells(row.Region, row.DataCenter, charName, anonymizeTonyCharacters, info);
                 ImGui.TableNextColumn();
                 using (ImRaii.PushColor(ImGuiCol.Text, new Vector4(1.0f, 0.4f, 0.4f, 1.0f)))
                 {
@@ -1068,6 +990,100 @@ public partial class SlaveWindow
             xagmanTonyNewChar = string.Empty;
         }
     }
+    private void SetupCharacterRosterColumns(string id, float characterWidth = 0f)
+    {
+        var characterSizing = characterWidth > 0f ? ImGuiTableColumnFlags.WidthFixed : ImGuiTableColumnFlags.WidthStretch;
+        global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S1405A63E8A78B85C"), characterSizing | ImGuiTableColumnFlags.NoHide, characterWidth, (uint)XagmanRosterColumn.Character);
+        global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("SD3A008EF1335692D"), ImGuiTableColumnFlags.WidthFixed, Scale(65f), (uint)XagmanRosterColumn.Region);
+        global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S730DA5D73C76044B"), ImGuiTableColumnFlags.WidthFixed, Scale(95f), (uint)XagmanRosterColumn.DataCenter);
+        global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S5733E35FD7609001"), ImGuiTableColumnFlags.WidthFixed, Scale(95f), (uint)XagmanRosterColumn.Homeworld);
+        global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S758F487FE8E9FCC5"), ImGuiTableColumnFlags.WidthFixed, Scale(80f), (uint)XagmanRosterColumn.Inventory);
+        global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S1C41C2A178AA300D"), ImGuiTableColumnFlags.WidthFixed, Scale(95f), (uint)XagmanRosterColumn.Gil);
+        global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("SFBBBF4992FA5817C"), ImGuiTableColumnFlags.WidthFixed, Scale(90f), (uint)XagmanRosterColumn.Treasure);
+        global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S1CD93608DEB92CF9"), ImGuiTableColumnFlags.WidthFixed, Scale(50f), (uint)XagmanRosterColumn.Kits);
+        global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("SCA604D552D44CFD4"), ImGuiTableColumnFlags.WidthFixed, Scale(55f), (uint)XagmanRosterColumn.Tanks);
+        global::XASlave.Localization.UiNative.TableSetupColumn((global::XASlave.Localization.UiLocale.Native("S3F91391122918036") + "##" + id + "Retainers"), ImGuiTableColumnFlags.WidthFixed, Scale(72f), (uint)XagmanRosterColumn.Retainers);
+        global::XASlave.Localization.UiNative.TableSetupColumn((global::XASlave.Localization.UiLocale.Native("S358FD9EED262500E") + "##" + id + "Submarines"), ImGuiTableColumnFlags.WidthFixed, Scale(84f), (uint)XagmanRosterColumn.Submarines);
+        global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S5A79B9596F4EDE06"), ImGuiTableColumnFlags.WidthFixed, Scale(65f), (uint)XagmanRosterColumn.Restock);
+        global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S6A3FE8876B563B46"), ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.DefaultHide, Scale(240f), (uint)XagmanRosterColumn.Builds);
+        global::XASlave.Localization.UiNative.TableSetupColumn((global::XASlave.Localization.UiLocale.Native("SE2D0A54968EAD24E") + "##" + id + "Delete"), ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort | ImGuiTableColumnFlags.NoHide | ImGuiTableColumnFlags.NoHeaderLabel, Scale(30f), (uint)XagmanRosterColumn.Delete);
+    }
+
+    private void SortCharacterRoster(List<(int OrigIdx, string CharacterName, string World, string Region, string DataCenter, ReloggerCharacterData? Info)> filtered)
+    {
+        var sortSpecs = ImGui.TableGetSortSpecs();
+        if (sortSpecs.SpecsDirty)
+            sortSpecs.SpecsDirty = false;
+        if (sortSpecs.SpecsCount > 0)
+        {
+            unsafe
+            {
+                var spec = sortSpecs.Specs;
+                var column = (XagmanRosterColumn)spec.ColumnUserID;
+                var ascending = spec.SortDirection == ImGuiSortDirection.Ascending;
+                filtered.Sort((a, b) =>
+                {
+                    var cmp = column switch
+                    {
+                        XagmanRosterColumn.Character => string.Compare(a.CharacterName, b.CharacterName, StringComparison.OrdinalIgnoreCase),
+                        XagmanRosterColumn.Region => (WorldData.GetSweepOrdinalForWorld(a.World) / 100).CompareTo(WorldData.GetSweepOrdinalForWorld(b.World) / 100),
+                        XagmanRosterColumn.DataCenter => WorldData.GetSweepOrdinalForWorld(a.World).CompareTo(WorldData.GetSweepOrdinalForWorld(b.World)),
+                        XagmanRosterColumn.Homeworld => string.Compare(a.World, b.World, StringComparison.OrdinalIgnoreCase),
+                        XagmanRosterColumn.Inventory => (a.Info?.MainInventoryFreeSlots ?? 0).CompareTo(b.Info?.MainInventoryFreeSlots ?? 0),
+                        XagmanRosterColumn.Gil => (a.Info?.Gil ?? 0).CompareTo(b.Info?.Gil ?? 0),
+                        XagmanRosterColumn.Treasure => (a.Info?.TreasureValue ?? 0).CompareTo(b.Info?.TreasureValue ?? 0),
+                        XagmanRosterColumn.Kits => (a.Info?.MagitekRepairKits ?? 0).CompareTo(b.Info?.MagitekRepairKits ?? 0),
+                        XagmanRosterColumn.Tanks => (a.Info?.CeruleumTanks ?? 0).CompareTo(b.Info?.CeruleumTanks ?? 0),
+                        XagmanRosterColumn.Retainers => GetXagmanRegisteredAutoRetainerCount(a.Info, submarines: false).CompareTo(GetXagmanRegisteredAutoRetainerCount(b.Info, submarines: false)),
+                        XagmanRosterColumn.Submarines => GetXagmanRegisteredAutoRetainerCount(a.Info, submarines: true).CompareTo(GetXagmanRegisteredAutoRetainerCount(b.Info, submarines: true)),
+                        XagmanRosterColumn.Builds => string.Compare(GetXagmanBuildsLabel(a.Info), GetXagmanBuildsLabel(b.Info), StringComparison.Ordinal),
+                        XagmanRosterColumn.Restock => (GetXagmanRestockDays(a.Info) ?? int.MaxValue).CompareTo(GetXagmanRestockDays(b.Info) ?? int.MaxValue),
+                        _ => a.OrigIdx.CompareTo(b.OrigIdx),
+                    };
+
+                    if (cmp == 0)
+                    {
+                        cmp = string.Compare(a.CharacterName, b.CharacterName, StringComparison.OrdinalIgnoreCase);
+                        if (cmp == 0)
+                            cmp = a.OrigIdx.CompareTo(b.OrigIdx);
+                    }
+
+                    return ascending ? cmp : -cmp;
+                });
+            }
+        }
+    }
+
+    private void DrawCharacterRosterCells(string region, string dataCenter, string charName, bool anonymize, ReloggerCharacterData? info)
+    {
+        ImGui.TableNextColumn();
+        ImGui.TextDisabled(region == "Unknown" ? global::XASlave.Localization.UiLocale.Get("SB764CDC0EAB71374") : region);
+        ImGui.TableNextColumn();
+        ImGui.TextDisabled(dataCenter == "Unknown" ? global::XASlave.Localization.UiLocale.Get("SB764CDC0EAB71374") : dataCenter);
+        ImGui.TableNextColumn();
+        var homeworld = GetDisplayWorldFromKey(charName, anonymize);
+        ImGui.TextDisabled(((string.IsNullOrWhiteSpace(homeworld) ? global::XASlave.Localization.UiMessage.Key("SB764CDC0EAB71374") : global::XASlave.Localization.UiMessage.Raw(homeworld))).Display);
+        ImGui.TableNextColumn();
+        var inventoryLabel = GetInventoryFreeSlotsLabel(info);
+        if (!string.IsNullOrWhiteSpace(inventoryLabel))
+            ImGui.TextDisabled(inventoryLabel);
+        else
+            ImGui.TextDisabled((global::XASlave.Localization.UiMessage.Key("S3973E022E93220F9")).Display);
+        ImGui.TableNextColumn();
+        if (info != null && info.Gil > 0)
+            ImGui.TextDisabled(info.Gil.ToString("N0", CultureInfo.InvariantCulture));
+        else
+            ImGui.TextDisabled((global::XASlave.Localization.UiMessage.Key("S3973E022E93220F9")).Display);
+        DrawXagmanCharacterCountCell(info?.TreasureValue ?? 0);
+        DrawXagmanCharacterCountCell(info?.MagitekRepairKits ?? 0);
+        DrawXagmanCharacterCountCell(info?.CeruleumTanks ?? 0);
+        DrawXagmanAutoRetainerCountCell(GetXagmanRegisteredAutoRetainerCount(info, submarines: false), (global::XASlave.Localization.UiMessage.Key("S6BD8FAB90EB8E022")).Display);
+        DrawXagmanAutoRetainerCountCell(GetXagmanRegisteredAutoRetainerCount(info, submarines: true), (global::XASlave.Localization.UiMessage.Key("S3A48C2443B07FAA2")).Display);
+        DrawXagmanRestockCell(info);
+        ImGui.TableNextColumn();
+        ImGui.TextDisabled(GetXagmanBuildsLabel(info));
+    }
+
     private void DrawXagmanFranchiseTable(Configuration cfg)
     {
         var chars = cfg.XagmanFranchiseCharacters;
