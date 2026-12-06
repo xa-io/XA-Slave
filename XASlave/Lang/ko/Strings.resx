@@ -30535,4 +30535,23 @@ xafunc의 DoNavFlySequenceXA 논리와 같습니다(Player.CanFly 확인).</valu
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>첫 번째 패치 모금에 참여하면 수여됩니다.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Franchise Owner는 근처의 승인된 Tony에게 아이템을 전달합니다. Tony는 승인된 소유자의 거래를 받습니다. 두 역할 모두 채팅 메시지 없이 거리와 거래 상태를 기준으로 동작합니다.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH에서는 특정 아이템을 주는 규칙만 사용할 수 있습니다.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>가방 공간이 약 {0}칸 부족합니다. Tony를 더 선택하고 갱신한 목록을 교환하세요.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>캐릭터 {0}명의 공간 정보가 없습니다. 합계에는 확인된 캐릭터만 포함됩니다.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Tony 빈 칸</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>FO 전달 칸 (예상)</value>
+  </data>
 </root>

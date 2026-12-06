@@ -42,13 +42,15 @@ public unsafe sealed class AutoRefuseTradeService : IDisposable
     private uint lastIncomingTradeEntityId;
     private long lastIncomingTradeEntityMs;
     private Func<uint, bool>? onhTradeAdmission;
+    private bool onhAllowOutgoing;
     private Action<uint>? onhTradeStarted;
     private Func<bool>? onhSuppressConfirmation;
 
     // ONH owns this temporary filter only while running. Unknown actors fail closed.
-    public bool SetOnhTradeAdmission(Func<uint, bool>? admission, Action<uint>? started = null, Func<bool>? suppressConfirmation = null)
+    public bool SetOnhTradeAdmission(Func<uint, bool>? admission, Action<uint>? started = null, Func<bool>? suppressConfirmation = null, bool allowOutgoing = false)
     {
         onhTradeAdmission = admission;
+        onhAllowOutgoing = allowOutgoing;
         onhTradeStarted = started;
         onhSuppressConfirmation = admission == null ? null : suppressConfirmation;
         if (admission != null)
@@ -406,7 +408,7 @@ public unsafe sealed class AutoRefuseTradeService : IDisposable
             lastOutgoingTradeMs = Environment.TickCount64;
             if (onhTradeAdmission != null)
             {
-                if (!onhTradeAdmission(entityId))
+                if (!onhAllowOutgoing || !onhTradeAdmission(entityId))
                     return;
                 RememberIncomingTrader(entityId); // The mandatory show gate also needs the outgoing actor.
                 onhTradeStarted?.Invoke(entityId);

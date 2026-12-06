@@ -30535,4 +30535,23 @@ e avvia i salvataggi XA Database dopo ogni passaggio abitativo.</value>
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>Assegnato per aver partecipato alla prima raccolta fondi per una patch.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>I Franchise Owner consegnano oggetti ai Tony autorizzati nelle vicinanze. Tony accetta consegne dai proprietari autorizzati. Entrambi i ruoli usano la vicinanza e gli scambi senza inviare messaggi in chat.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH accetta solo regole di consegna per oggetti specifici.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>Mancano circa {0} spazi. Seleziona altri Tony e scambia gli elenchi aggiornati.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>Mancano i dati di spazio per {0} personaggi. I totali includono solo i personaggi misurati.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Spazi liberi dei Tony</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>Spazi di consegna FO (stima)</value>
+  </data>
 </root>

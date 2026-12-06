@@ -30535,4 +30535,23 @@ Najlepiej zrobić to przy randze 6+, aby mieć dostęp do licytowania działek.<
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>Przyznawana za udział w pierwszej zbiórce na aktualizację.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Franchise Owner dostarcza przedmioty zatwierdzonym postaciom Tony w pobliżu. Tony przyjmuje dostawy od zatwierdzonych właścicieli. Obie role korzystają z odległości i przebiegu wymiany bez wysyłania wiadomości na czacie.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH obsługuje tylko reguły przekazywania konkretnych przedmiotów.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>Brakuje około {0} miejsc w torbach. Wybierz więcej postaci Tony i wymień zaktualizowane listy.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>Brak danych o miejscach dla {0} postaci. Sumy obejmują tylko postacie z danymi.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Wolne miejsca Tony</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>Miejsca na dostawy FO (szac.)</value>
+  </data>
 </root>

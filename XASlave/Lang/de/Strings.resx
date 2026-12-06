@@ -30535,4 +30535,23 @@ Am besten erfolgt dies ab FG-Rang 6, damit Grundstücksgebote verfügbar sind.</
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>Für die Teilnahme an der ersten Patch-Spendenaktion verliehen.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Franchise Owner liefern Gegenstände an zugelassene Tonys in der Nähe. Tony nimmt Lieferungen von zugelassenen Besitzern an. Beide Rollen nutzen die Nähe und den Handelsverlauf, ohne Chatnachrichten zu senden.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH erlaubt nur Abgaberegeln für konkrete Gegenstände.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>Geschätzter Fehlbestand: {0} Inventarplätze. Weitere Tonys auswählen und die aktualisierten Listen austauschen.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>Für {0} Charaktere fehlen Platzdaten. Die Summen enthalten nur erfasste Charaktere.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Freie Plätze der Tonys</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>FO-Lieferplätze (geschätzt)</value>
+  </data>
 </root>

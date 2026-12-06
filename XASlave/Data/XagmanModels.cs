@@ -112,6 +112,8 @@ public sealed class XagmanOnhTonyBalance
 public sealed class XagmanOnhOwnerPlan
 {
     public string Character { get; set; } = string.Empty;
+    public int? FreeBagSlots { get; set; }
+    public long? EstimatedDeliverySlots { get; set; }
     public DateTime ObservedUtc { get; set; }
     public List<XagmanItemEntry> Rules { get; set; } = new();
     // Wire item IDs preserve the HQ distinction. Missing means unknown.

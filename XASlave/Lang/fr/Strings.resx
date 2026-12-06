@@ -30535,4 +30535,23 @@ Il est préférable de le faire au rang 6 ou plus afin d’avoir accès aux ench
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>Décerné pour avoir participé à la première collecte de fonds pour une mise à jour.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Les Franchise Owners livrent des objets aux Tony autorisés à proximité. Tony accepte les livraisons des propriétaires autorisés. Les deux rôles se basent sur la proximité et les échanges sans envoyer de messages.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH accepte uniquement les règles de don pour des objets précis.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>Il manque environ {0} places. Sélectionnez davantage de Tony et échangez les listes mises à jour.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>Données de capacité manquantes pour {0} personnages. Les totaux incluent uniquement les personnages mesurés.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Places libres des Tony</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>Places de livraison FO (est.)</value>
+  </data>
 </root>

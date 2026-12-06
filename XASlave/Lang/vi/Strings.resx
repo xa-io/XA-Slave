@@ -30535,4 +30535,23 @@ Nên làm khi FC cấp 6 trở lên để có quyền đấu giá lô đất.</v
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>Được trao khi tham gia đợt gây quỹ đầu tiên cho bản cập nhật.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Franchise Owner giao vật phẩm cho Tony đã được phê duyệt ở gần. Tony nhận vật phẩm từ những chủ sở hữu đã được phê duyệt. Cả hai vai trò dựa vào khoảng cách và hoạt động giao dịch mà không gửi tin nhắn trò chuyện.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH chỉ chấp nhận quy tắc giao vật phẩm cụ thể.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>Ước tính thiếu {0} ô túi. Hãy chọn thêm Tony và trao đổi danh sách đã cập nhật.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>Thiếu dữ liệu số ô của {0} nhân vật. Tổng chỉ tính các nhân vật đã có dữ liệu.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Ô trống của Tony</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>Ô giao hàng FO (ước tính)</value>
+  </data>
 </root>

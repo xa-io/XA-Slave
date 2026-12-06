@@ -30535,4 +30535,23 @@ NamePlate就绪 + PlayerAvailable + 未在咏唱 + 未在战斗。</value>
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>授予参与首届补丁募捐活动的用户。</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Franchise Owner 向附近已获批准的 Tony 交付物品。Tony 接受已获批准的所有者交付的物品。双方根据距离和交易活动进行判断，无需发送聊天消息。</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH 仅支持交付指定物品的规则。</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>预计缺少 {0} 个背包格。请选择更多 Tony 并交换更新后的名单。</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>有 {0} 个角色缺少格数数据。总计仅包含已统计的角色。</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Tony 空闲格数</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>FO 待交付格数（估算）</value>
+  </data>
 </root>

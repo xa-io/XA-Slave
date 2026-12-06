@@ -12,10 +12,6 @@ namespace XASlave.Windows;
 public partial class SlaveWindow
 {
     private enum XagmanTradeCapacityState { Pending, Ready, Invalid }
-    // Covers 15 seconds for capacity acknowledgement, a 60-second offer, 15 seconds
-    // to stop, 0.75 seconds to settle, the next 15-second request window, and publication margin.
-    private const int XagmanCapacitySenderHoldSeconds = 110;
-
     private sealed class XagmanCapacityRequest
     {
         public required string Id;
@@ -23,10 +19,8 @@ public partial class SlaveWindow
         public required XagmanTradeCapacityIdentity Peer;
         public required DateTime StartedUtc;
         public bool Onh;
-        public int Sequence;
         public uint ReceiverEntityId;
         public long TaskRunId;
-        public DateTime LastTellQueuedUtc;
         public DateTime ReceivedUtc;
         public DateTime RemoteObservedUtc;
         public bool ReceiverReportedBagError;
@@ -44,26 +38,11 @@ public partial class SlaveWindow
 
     private XagmanCapacityRequest? xagmanCapacityRequest;
     private XagmanCapacityResponse? xagmanCapacityResponse;
-    private string xagmanCapacitySequenceSession = string.Empty;
-    private int xagmanCapacitySequence;
-    private int xagmanCapacityReceivedSequence;
-    private string xagmanCapacityReceivedRequest = string.Empty;
-    private bool xagmanCapacityReceivedEnded;
 
-    private void ResetXagmanTradeCapacityExchange(bool notifyRemote = true)
+    private void ResetXagmanTradeCapacityExchange()
     {
-        var outgoing = xagmanCapacityRequest;
         xagmanCapacityRequest = null;
         xagmanCapacityResponse = null;
-        // Retain sequence high-water marks within the same ONH session, including between batches.
-        var retained = onhTellOutbox.Where(text => !text.Contains(" capreq ", StringComparison.Ordinal)
-            && !text.Contains(" cap ", StringComparison.Ordinal)).ToArray();
-        onhTellOutbox.Clear();
-        foreach (var text in retained) onhTellOutbox.Enqueue(text);
-        if (notifyRemote && outgoing is { Onh: true } && outgoing.LastTellQueuedUtc != DateTime.MinValue
-            && outgoing.Local.Scope == "onh/" + onhSession
-            && onhTellOutbox.Count < 8)
-            onhTellOutbox.Enqueue($"/xa onh {onhSession} capend {XagmanTradeCapacityProtocol.Revision} {outgoing.Sequence} {outgoing.Id}");
     }
 
     private string GetXagmanTradeCapacityScope()
@@ -139,15 +118,12 @@ public partial class SlaveWindow
     }
 
     private bool TryGetXagmanTradeCapacityOnhPeer(XagmanTradeCapacityIdentity local,
-        out XagmanTradeCapacityIdentity identity, PlayerPayload? sender = null)
+        out XagmanTradeCapacityIdentity identity)
     {
         identity = null!;
-        if (xagmanOnhPhase is not (XagmanOnhPhase.FoGiving or XagmanOnhPhase.TonyReceiving
-            or XagmanOnhPhase.TonySupplying or XagmanOnhPhase.FoReceiving)) return false;
+        if (xagmanOnhPhase is not (XagmanOnhPhase.FoGiving or XagmanOnhPhase.TonyReceiving)) return false;
         var actor = FindXagmanOnhPlayer(xagmanOnhEngagedPartner);
-        if (actor == null || actor.EntityId == 0
-            || (sender != null && (!sender.PlayerName.Equals(actor.Name.TextValue, StringComparison.OrdinalIgnoreCase)
-                || sender.World.RowId != actor.HomeWorld.RowId))) return false;
+        if (actor == null || actor.EntityId != onhPairPartnerEntityId) return false;
         identity = new(string.Empty, $"{actor.Name.TextValue}@{actor.HomeWorld.Value.Name}", actor.EntityId,
             string.Empty, local.Character, GetXagmanTradeCapacityScope());
         return true;
@@ -188,9 +164,6 @@ public partial class SlaveWindow
         {
             if (!TryGetXagmanTradeCapacityOnhPeer(local, out peerIdentity))
             { failure = "The ONH receiver is not in the active exchange."; return false; }
-            EnsureXagmanCapacityOnhSequenceSession();
-            if (xagmanCapacitySequence >= XagmanTradeCapacityProtocol.MaxSequence)
-            { failure = "The ONH capacity request sequence is exhausted."; return false; }
             receiverEntityId = checked((uint)peerIdentity.CharacterId);
         }
         else
@@ -204,7 +177,7 @@ public partial class SlaveWindow
         xagmanCapacityRequest = new XagmanCapacityRequest
         {
             Id = requestId, Local = local, Peer = peerIdentity, StartedUtc = DateTime.UtcNow,
-            Onh = onh, Sequence = onh ? ++xagmanCapacitySequence : 0,
+            Onh = onh,
             ReceiverEntityId = receiverEntityId,
             TaskRunId = plugin.TaskRunner.CurrentRunId,
         };
@@ -236,7 +209,8 @@ public partial class SlaveWindow
             if (!TryGetXagmanTradeCapacityOnhPeer(local, out var peerIdentity)
                 || !XagmanTradeCapacityProtocol.MatchesIdentity(request.Peer, peerIdentity))
             { failure = "The ONH receiver identity changed or left the active exchange."; return XagmanTradeCapacityState.Invalid; }
-            if (request.ReceivedUtc == DateTime.MinValue) QueueXagmanCapacityOnhRequest(request);
+            failure = "ONH rotates collectors after a rejected delivery.";
+            return XagmanTradeCapacityState.Invalid;
         }
         else
         {
@@ -376,15 +350,7 @@ public partial class SlaveWindow
     private bool IsXagmanTradeCapacitySenderActive()
     {
         if (!TryRequireXagmanTradeVersions(out _) || !TryGetXagmanTradeCapacityLocal(out var local)) return false;
-        if (plugin.Configuration.XagmanOutsideNetworkHelper)
-        {
-            var response = xagmanCapacityResponse;
-            return response != null && XagmanTradeCapacityProtocol.MatchesIdentity(response.Local, local)
-                && XagmanTradeCapacityProtocol.IsFresh(DateTime.UtcNow,
-                    onhLastActivity > response.ObservedUtc ? onhLastActivity : response.ObservedUtc, XagmanCapacitySenderHoldSeconds)
-                && TryGetXagmanTradeCapacityOnhPeer(local, out var onhPeer)
-                && XagmanTradeCapacityProtocol.MatchesIdentity(response.Peer, onhPeer);
-        }
+        if (plugin.Configuration.XagmanOutsideNetworkHelper) return false;
         if (!TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out var identity)
             || peer.TradeCapacityProtocolRevision != XagmanTradeCapacityProtocol.Revision
             || !XagmanTradeCapacityProtocol.IsRequestIdValid(peer.TradeCapacityRequestId)
@@ -423,89 +389,4 @@ public partial class SlaveWindow
         return xagmanCapacityResponse = response;
     }
 
-    private void EnsureXagmanCapacityOnhSequenceSession()
-    {
-        if (xagmanCapacitySequenceSession == onhSession) return;
-        xagmanCapacitySequenceSession = onhSession;
-        xagmanCapacitySequence = xagmanCapacityReceivedSequence = 0;
-        xagmanCapacityReceivedRequest = string.Empty;
-        xagmanCapacityReceivedEnded = false;
-    }
-
-    private void QueueXagmanCapacityOnhRequest(XagmanCapacityRequest request)
-    {
-        if ((DateTime.UtcNow - request.LastTellQueuedUtc).TotalSeconds < 10 || onhTellOutbox.Count >= 8) return;
-        var text = $"/xa onh {onhSession} capreq {XagmanTradeCapacityProtocol.Revision} {request.Sequence} {request.Id}";
-        if (!onhTellOutbox.Contains(text)) onhTellOutbox.Enqueue(text);
-        request.LastTellQueuedUtc = DateTime.UtcNow;
-    }
-
-    // Called only after the existing tell-channel, roster and engaged-partner checks.
-    private bool TryReceiveXagmanTradeCapacityTell(string[] parts, PlayerPayload? sender)
-    {
-        if (parts.Length < 4 || parts[0] != "/xa" || parts[1] != "onh"
-            || parts[3] is not ("capreq" or "cap" or "capend")) return false;
-        try
-        {
-            if (!plugin.Configuration.XagmanOutsideNetworkHelper || sender == null || parts[2] != onhSession
-                || !XagmanTradeCapacityProtocol.IsRequestIdValid(onhSession)
-                || parts.Length != (parts[3] == "cap" ? 9 : 7)
-                || !int.TryParse(parts[4], NumberStyles.None, CultureInfo.InvariantCulture, out var revision)
-                || revision != XagmanTradeCapacityProtocol.Revision
-                || !int.TryParse(parts[5], NumberStyles.None, CultureInfo.InvariantCulture, out var sequence)
-                || !XagmanTradeCapacityProtocol.IsSequenceValid(sequence)
-                || !XagmanTradeCapacityProtocol.IsRequestIdValid(parts[6])
-                || !TryGetXagmanTradeCapacityLocal(out var local)
-                || !TryGetXagmanTradeCapacityOnhPeer(local, out var peer, sender)) return true;
-            EnsureXagmanCapacityOnhSequenceSession();
-            if (parts[3] == "capend")
-            {
-                if (xagmanCapacityResponse is { } ended && ended.Id == parts[6]
-                    && sequence == xagmanCapacityReceivedSequence
-                    && XagmanTradeCapacityProtocol.MatchesIdentity(ended.Local, local)
-                    && XagmanTradeCapacityProtocol.MatchesIdentity(ended.Peer, peer))
-                {
-                    xagmanCapacityResponse = null;
-                    xagmanCapacityReceivedEnded = true;
-                }
-                return true;
-            }
-            // capend only releases an exact prior request. New requests and accepted
-            // capacity replies require this session's negotiated Tony version pair.
-            if (!TryRequireXagmanOnhTradeVersions(out _)) return true;
-            if (parts[3] == "capreq")
-            {
-                if (xagmanOnhPhase is not (XagmanOnhPhase.TonyReceiving or XagmanOnhPhase.FoReceiving)
-                    || sequence < xagmanCapacityReceivedSequence
-                    || (sequence == xagmanCapacityReceivedSequence
-                        && (parts[6] != xagmanCapacityReceivedRequest || xagmanCapacityReceivedEnded))) return true;
-                if (sequence > xagmanCapacityReceivedSequence) xagmanCapacityReceivedEnded = false;
-                xagmanCapacityReceivedSequence = sequence;
-                xagmanCapacityReceivedRequest = parts[6];
-                var response = GetOrSampleXagmanTradeCapacityResponse(parts[6], local, peer);
-                var reply = $"/xa onh {onhSession} cap {XagmanTradeCapacityProtocol.Revision} {sequence} {parts[6]} {(response.Known ? 1 : 0)} {response.FreeSlots}";
-                if (onhTellOutbox.Count < 8 && !onhTellOutbox.Contains(reply)) onhTellOutbox.Enqueue(reply);
-                return true;
-            }
-            var request = xagmanCapacityRequest;
-            if (request is not { Onh: true } || request.Id != parts[6] || request.Sequence != sequence
-                || request.ReceivedUtc != DateTime.MinValue
-                || !XagmanTradeCapacityProtocol.MatchesIdentity(request.Local, local)
-                || !XagmanTradeCapacityProtocol.MatchesIdentity(request.Peer, peer)
-                || !XagmanTradeCapacityProtocol.IsFresh(DateTime.UtcNow, request.StartedUtc, 15)
-                || parts[7] is not ("0" or "1")
-                || !int.TryParse(parts[8], NumberStyles.None, CultureInfo.InvariantCulture, out var slots)
-                || slots is < 0 or > XagmanTradeCapacityProtocol.MaxFreeSlots) return true;
-            request.Known = parts[7] == "1";
-            request.FreeSlots = slots;
-            request.ReceivedUtc = DateTime.UtcNow;
-            onhLastActivity = DateTime.UtcNow;
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Plugin.Log.Warning(ex, "[Xagman] Ignored invalid ONH trade-capacity message.");
-            return true;
-        }
-    }
 }

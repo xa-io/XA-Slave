@@ -30535,4 +30535,23 @@ Sebaiknya lakukan saat pangkat Anda 6+ agar memiliki akses penawaran plot.</valu
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>Diberikan atas partisipasi dalam penggalangan dana pertama untuk pembaruan gim.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Franchise Owner mengirim barang kepada Tony yang disetujui di sekitar mereka. Tony menerima kiriman dari pemilik yang disetujui. Kedua peran menggunakan jarak dan aktivitas perdagangan tanpa mengirim pesan obrolan.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH hanya menerima aturan pemberian untuk barang tertentu.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>Diperkirakan kurang {0} slot tas. Pilih lebih banyak Tony dan tukarkan daftar terbaru.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>Data slot untuk {0} karakter belum tersedia. Total hanya mencakup karakter yang telah diukur.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Slot kosong Tony</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>Slot kiriman FO (perkiraan)</value>
+  </data>
 </root>

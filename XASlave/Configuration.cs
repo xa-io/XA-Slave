@@ -266,6 +266,7 @@ public class Configuration : IPluginConfiguration
     public XagmanRole XagmanRole { get; set; } = XagmanRole.Tony;
     public List<XagmanTonyCharacterEntry> XagmanTonyCharacters { get; set; } = new();
     public List<string> XagmanFranchiseCharacters { get; set; } = new();
+    public List<XagmanItemEntry>? XagmanOnhGiveItems { get; set; }
     public List<XagmanItemEntry> XagmanItems { get; set; } = new();
     // User additions and overrides; omitted builds retain the built-in upkeep defaults.
     public Dictionary<string, SubmarineConsumptionRate> SubmarineBuildConsumptionRates { get; set; } = new(StringComparer.Ordinal);

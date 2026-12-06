@@ -30535,4 +30535,23 @@ NamePlate готов + PlayerAvailable + не применяет действи�
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>За участие в первом сборе средств на обновление.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Franchise Owner передаёт предметы одобренным Tony поблизости. Tony принимает предметы от одобренных владельцев. Обе роли ориентируются на расстояние и ход обмена без сообщений в чате.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH поддерживает только правила передачи конкретных предметов.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>Не хватает примерно {0} ячеек. Выберите больше Tony и обменяйтесь обновлёнными списками.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>Нет данных о ячейках для {0} персонажей. Итог учитывает только персонажей с данными.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Свободные ячейки Tony</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>Ячейки для передачи FO (оценка)</value>
+  </data>
 </root>

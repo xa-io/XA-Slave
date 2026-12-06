@@ -30535,4 +30535,23 @@ Es mejor hacerlo a partir del rango 6 para tener acceso a las pujas por parcelas
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>Se otorga por participar en la primera campaña de recaudación de fondos para un parche.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Los Franchise Owners entregan objetos a los Tony autorizados que estén cerca. Tony acepta entregas de los propietarios autorizados. Ambos roles usan la proximidad y la actividad comercial sin enviar mensajes de chat.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH solo admite reglas de entrega para objetos específicos.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>Faltan unas {0} casillas. Selecciona más Tony e intercambia las listas actualizadas.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>Faltan datos de espacio de {0} personajes. Los totales solo incluyen personajes con datos.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Casillas libres de Tony</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>Casillas de entrega FO (est.)</value>
+  </data>
 </root>

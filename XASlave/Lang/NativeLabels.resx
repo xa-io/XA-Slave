@@ -31085,4 +31085,23 @@ It's best to do this when you're rank 6+ so you have access to plot bidding.</va
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>Awarded for participating in the first patch fundraiser.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Franchise Owners deliver items to nearby approved Tonys. Tony accepts deliveries from approved owners. Both roles use proximity and trade activity without sending chat messages.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH accepts only Give rules for specific items.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>Estimated shortage: {0} bag slots. Select more Tonys and exchange the updated rosters.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>Missing slot data for {0} characters. Totals include measured characters only.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Tony free slots</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>FO queued slots (est.)</value>
+  </data>
 </root>

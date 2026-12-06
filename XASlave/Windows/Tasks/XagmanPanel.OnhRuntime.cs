@@ -9,7 +9,7 @@ using XASlave.Services.Tasks;
 
 namespace XASlave.Windows;
 
-// Owner-requested offline collection and resupply. Protocol effects live in the ONH partials.
+// Offline deliveries use the local approval lists and observed trade activity.
 public partial class SlaveWindow
 {
     private enum XagmanOnhPhase
@@ -18,30 +18,10 @@ public partial class SlaveWindow
         StartCharacter,      // launch the relog+travel sub-task for the current character
         AwaitStartup,        // relog+travel sub-task launched; resume here when it finishes
 
-        // Franchise Owner
-        FoFindTony,          // find a present roster Tony and approach
-        FoAwaitReservation,  // owner request awaiting armed receiver and inventory
-        FoGiving,            // a give sub-task is running; resume here when done
-        FoSettle,            // collection reconciliation and resupply request
-        FoSendDoneGil,       // sending the settled supply request before receiving
-        FoConfirmCompletion, // regional completion requires the owner's verified-goal acknowledgement
-
-        // Tony queue owner
-        TonySearch,          // available; wait for an eligible owner request
-        TonyAwaitConfirmation, // bind the requester before accepting any collection trade
-        TonyReceiving,       // collect until the owner confirms its complete supply request
-        TonyAwaitOwnerCompletion,
-
-        FoReceiving,
-        FoSendFailed,
-        TonySupplying,
-        TonySendFinish,
-        TonySendRotate,
-        TonyPauseForSale,
-        TonySelling,
-        TonyReturnFromSale,
-        TonyAwaitSaleResolution,
-        FoAwaitSale,
+        FoFindTony,
+        FoGiving,
+        TonySearch,
+        TonyReceiving,
         ReturningHome,
         Completed,
         Error,
@@ -54,25 +34,9 @@ public partial class SlaveWindow
             XagmanOnhPhase.StartCharacter => global::XASlave.Localization.UiMessage.Key("S18A256D257EBC835"),
             XagmanOnhPhase.AwaitStartup => global::XASlave.Localization.UiMessage.Key("S18951979DFBF87A2"),
             XagmanOnhPhase.FoFindTony => global::XASlave.Localization.UiMessage.Key("SF1CDA68741501B0D"),
-            XagmanOnhPhase.FoAwaitReservation => global::XASlave.Localization.UiMessage.Authored("Requesting an ONH collection exchange."),
             XagmanOnhPhase.FoGiving => global::XASlave.Localization.UiMessage.Key("SEBDA7F07AABD3CD5"),
-            XagmanOnhPhase.FoSettle => global::XASlave.Localization.UiMessage.Key("S036D9B29686E3551"),
-            XagmanOnhPhase.FoSendDoneGil => global::XASlave.Localization.UiMessage.Key("S13E3A5D142ADFD9C"),
-            XagmanOnhPhase.FoConfirmCompletion => global::XASlave.Localization.UiMessage.Authored("Confirming ONH completion."),
             XagmanOnhPhase.TonySearch => global::XASlave.Localization.UiMessage.Key("SE46287AED3FC46F3"),
-            XagmanOnhPhase.TonyAwaitConfirmation => global::XASlave.Localization.UiMessage.Authored("Waiting for ONH receiver readiness."),
             XagmanOnhPhase.TonyReceiving => global::XASlave.Localization.UiMessage.Key("S05F4BE0A4FF9EF83"),
-            XagmanOnhPhase.TonyAwaitOwnerCompletion => global::XASlave.Localization.UiMessage.Authored("Waiting for ONH owner completion confirmation."),
-            XagmanOnhPhase.FoReceiving => global::XASlave.Localization.UiMessage.Key("S4B037E60B93FC1AF"),
-            XagmanOnhPhase.FoSendFailed => global::XASlave.Localization.UiMessage.Key("SB6E103E230B3A249"),
-            XagmanOnhPhase.TonySupplying => global::XASlave.Localization.UiMessage.Key("SC35B5A0F022884CA"),
-            XagmanOnhPhase.TonySendFinish => global::XASlave.Localization.UiMessage.Key("SE17C38490B0F0283"),
-            XagmanOnhPhase.TonySendRotate => global::XASlave.Localization.UiMessage.Key("S7A5A9DE71AF333C1"),
-            XagmanOnhPhase.TonyPauseForSale => global::XASlave.Localization.UiMessage.Key("SE4EE450C33D21D14"),
-            XagmanOnhPhase.TonySelling => global::XASlave.Localization.UiMessage.Key("S8B183230429E73A4"),
-            XagmanOnhPhase.TonyReturnFromSale => global::XASlave.Localization.UiMessage.Key("S32E60C761C6BBBF7"),
-            XagmanOnhPhase.TonyAwaitSaleResolution => global::XASlave.Localization.UiMessage.Authored("Waiting for ONH sale-return confirmation."),
-            XagmanOnhPhase.FoAwaitSale => global::XASlave.Localization.UiMessage.Key("S30EEAC21EF5E6FE7"),
             XagmanOnhPhase.ReturningHome => global::XASlave.Localization.UiMessage.Key("SF92BBC0FDA7E1F62"),
             XagmanOnhPhase.Completed => global::XASlave.Localization.UiMessage.Key("S22A970D2E5B1CC23"),
             XagmanOnhPhase.Error => global::XASlave.Localization.UiMessage.Key("S54A0E8C17EBB21A1"),
@@ -94,24 +58,8 @@ public partial class SlaveWindow
     // Tony receiving bookkeeping.
     private readonly HashSet<string> xagmanOnhCompletedPartners = new(StringComparer.OrdinalIgnoreCase);
 
-    // FO bookkeeping.
-    private DateTime xagmanOnhFoSettleSinceUtc = DateTime.MinValue;
-
-    // Shared sub-task abort flag for the send-1-gil builder.
-    private bool xagmanOnhGilSendAborted;
-
-    // Throttled "waiting" logging.
-    private bool xagmanOnhWaitingLogged;
-    private DateTime xagmanOnhLastWaitLogUtc = DateTime.MinValue;
-
-    // Both roles receive bounded protocol tells; actual trade deltas verify signals.
-    private bool xagmanOnhChatHooked;
-
-    // Tuning (first-pass values; tune from live testing).
-    private const float XagmanOnhTradeStopDistance = 1.5f;
-    private const float XagmanOnhScanRadius = 60f;                    // how far Tony looks for an arriving FO
-    private const int XagmanOnhTonyMinFreeSlots = 0;                  // positive capacity can receive a bounded batch
-    private const double XagmanOnhWaitLogSeconds = 15.0;
+    private const float XagmanOnhTradeStopDistance = 6f;
+    private const float XagmanOnhScanRadius = 100f;
 
     private static bool HasXagmanOnhMeetDestination(Configuration cfg)
         => !string.IsNullOrWhiteSpace(cfg.XagmanTargetWorld) && !string.IsNullOrWhiteSpace(cfg.XagmanTargetAetheryte);
@@ -244,8 +192,6 @@ public partial class SlaveWindow
         onhShortPartners.Clear();
         onhLastRole = cfg.XagmanRole;
         onhLocalFinished.Clear();
-        onhPendingNeeds.Clear();
-        onhSkippedGil.Clear();
         xagmanOnhRegionalMatching = cfg.XagmanServerMatchingEnabled;
         if (xagmanOnhRegionalMatching)
         {
@@ -253,25 +199,9 @@ public partial class SlaveWindow
                 .OrderBy(key => Array.IndexOf(WorldData.RegionOrder, GetXagmanRegionOfChar(key)))
                 .ToList();
         }
-        onhRunPlans = (cfg.XagmanRole == XagmanRole.FranchiseOwner ? cfg.XagmanOnhExportedOwnerPlans : cfg.XagmanOnhOwnerPlans)
-            .Where(IsValidOnhOwnerPlan).ToList();
         xagmanOnhPartnerRoster.AddRange(partnerRoster);
         xagmanOnhRunList.AddRange(runList);
         xagmanOnhIndex = 0;
-        if (cfg.XagmanRole == XagmanRole.Tony)
-        {
-            RefreshOnhSupplyForecast();
-            var firstOwner = partnerRoster.FirstOrDefault(owner => !xagmanOnhRegionalMatching
-                || GetXagmanRegionOfChar(owner) == GetXagmanRegionOfChar(runList[0]));
-            var firstVisit = onhForecastRows.FirstOrDefault(row => row.Owner == firstOwner && row.Partner.Length > 0);
-            var index = firstVisit.Partner == null ? -1 : xagmanOnhRunList.IndexOf(firstVisit.Partner);
-            if (index >= 0)
-            {
-                xagmanOnhIndex = index;
-                if (index != 0 && firstVisit.StatusKey != "S08A0C33F913A1237") onhResumeCollector = runList[0];
-            }
-        }
-
         var wasRunningBeforeTradeSafetyStart = xagmanRunning;
         if (!TryBeginXagmanTradeSafetySession(global::XASlave.Localization.UiMessage.Key("S007648E8D7B842AA")))
         {
@@ -312,8 +242,7 @@ public partial class SlaveWindow
             FailXagmanOnhRun(global::XASlave.Localization.UiMessage.Authored("ONH trade messages are unavailable for the current game language."));
             return;
         }
-        HookXagmanOnhChat();
-        if (!plugin.AutoRefuseTrade.SetOnhTradeAdmission(AdmitXagmanOnhTrade, ObserveXagmanOnhTradeStart, SuppressXagmanOnhIncomingTrade))
+        if (!plugin.AutoRefuseTrade.SetOnhTradeAdmission(AdmitXagmanOnhTrade, ObserveXagmanOnhTradeStart, SuppressXagmanOnhIncomingTrade, allowOutgoing: cfg.XagmanRole == XagmanRole.FranchiseOwner))
         {
             FailXagmanOnhRun(global::XASlave.Localization.UiMessage.Key("S47D1B5A2992A717E"));
             return;
@@ -339,7 +268,6 @@ public partial class SlaveWindow
         onhFinishedPartners.UnionWith(xagmanOnhCompletedPartners);
         onhFinishedPartners.UnionWith(onhRetiredTonys);
         onhShortPartners.UnionWith(onhFailedOwners);
-        UnhookXagmanOnhChat();
         plugin.AutoRefuseTrade.SetOnhTradeAdmission(null);
         ResetXagmanOnhProtocol();
         xagmanOnhPhase = XagmanOnhPhase.Idle;
@@ -347,64 +275,15 @@ public partial class SlaveWindow
         xagmanOnhIndex = -1;
         xagmanOnhRegionalMatching = false;
         xagmanOnhPartnerRoster.Clear();
-        onhRunPlans = null;
         xagmanOnhSubTaskFailed = false;
         xagmanOnhSubTaskCompleted = false;
         xagmanOnhEngagedPartner = string.Empty;
         xagmanOnhCompletedPartners.Clear();
-        xagmanOnhFoSettleSinceUtc = DateTime.MinValue;
-        xagmanOnhGilSendAborted = false;
-        xagmanOnhWaitingLogged = false;
-        xagmanOnhLastWaitLogUtc = DateTime.MinValue;
     }
 
     private void SetXagmanOnhPhase(XagmanOnhPhase phase)
     {
         xagmanOnhPhase = phase;
-    }
-
-    private int GetXagmanOwnGil() => GetXagmanLiveLocalItemQuantity(1, false);
-
-    private void MaybeLogOnhWait(string message)
-    {
-        if (xagmanOnhWaitingLogged
-            && (DateTime.UtcNow - xagmanOnhLastWaitLogUtc).TotalSeconds < XagmanOnhWaitLogSeconds)
-            return;
-        plugin.TaskRunner.AddLog($"Xagman ONH: {message}");
-        xagmanOnhWaitingLogged = true;
-        xagmanOnhLastWaitLogUtc = DateTime.UtcNow;
-    }
-
-    // ---- Protocol tell subscription ----
-
-    private void HookXagmanOnhChat()
-    {
-        if (xagmanOnhChatHooked)
-            return;
-        try
-        {
-            Plugin.ChatGui.CheckMessageHandled += OnXagmanOnhChatMessage;
-            xagmanOnhChatHooked = true;
-        }
-        catch (Exception ex)
-        {
-            Plugin.Log.Warning(ex, "[Xagman] Failed to hook chat for ONH protocol messages.");
-        }
-    }
-
-    private void UnhookXagmanOnhChat()
-    {
-        if (!xagmanOnhChatHooked)
-            return;
-        try { Plugin.ChatGui.CheckMessageHandled -= OnXagmanOnhChatMessage; }
-        catch { /* best effort */ }
-        xagmanOnhChatHooked = false;
-    }
-
-    private void OnXagmanOnhChatMessage(IHandleableChatMessage message)
-    {
-        try { ReceiveXagmanOnhTell(message); }
-        catch (Exception ex) { Plugin.Log.Warning(ex, "[Xagman ONH] Could not parse tell."); }
     }
 
     // Per-frame driver. Called from UpdateXagmanFrameworkTick when ONH is running and no TaskRunner
@@ -421,39 +300,14 @@ public partial class SlaveWindow
         }
         if (onhCollectionHeld) return;
         if (!UpdateXagmanOnhIncomingRefusal()) return;
-        if (!TryValidateXagmanOnhLocalVersions(out var versionFailure))
-            RejectXagmanOnhTradeVersions(versionFailure);
-        if (onhCollectionHeld) return;
-        if (!string.IsNullOrEmpty(onhVersionFailure))
-        { FailXagmanOnhRun(global::XASlave.Localization.UiMessage.Capture(onhVersionFailureUiMessage, onhVersionFailure)); return; }
-        ObserveXagmanOnhTrade();
-        if (onhCollectionHeld) return;
-        if (xagmanActiveRole == XagmanRole.Tony) RefreshXagmanOnhQueue();
+        if (!TryRequireXagmanOnhProviderIdentity(out _)) return;
+        if (xagmanActiveRole == XagmanRole.Tony && xagmanOnhPhase == XagmanOnhPhase.AwaitStartup
+            && IsXagmanCurrentLocalCharacter(xagmanActiveCharacter)
+            && IsXagmanAtMeetDestination(GetXagmanActiveMeetWorld(), GetXagmanActiveMeetAetheryte()))
+            ScanOnhPartners();
+        UpdateOnhTradeActivity();
         if (plugin.TaskRunner.IsRunning)
             return;
-        if (xagmanActiveRole == XagmanRole.FranchiseOwner && TryRetireXagmanOnhCollectionPartner())
-            return;
-        if (xagmanOnhPhase == XagmanOnhPhase.TonySelling && !onhSaleCompleted
-            && plugin.TaskRunner.StatusText is "Cancelled" or "Halted")
-        { FailXagmanOnhRun(global::XASlave.Localization.UiMessage.Key("S85CFDE754AC94C85")); return; }
-        if (xagmanActiveRole == XagmanRole.FranchiseOwner && onhPartnerSelling)
-        {
-            if (plugin.TaskRunner.StatusText is "Cancelled" or "Halted")
-            { FailXagmanOnhRun(global::XASlave.Localization.UiMessage.Key("S04DD4E6438412C4E")); return; }
-            SetXagmanOnhPhase(XagmanOnhPhase.FoAwaitSale);
-        }
-        if (xagmanStatus == XagmanStatus.Error || xagmanOnhPhase is XagmanOnhPhase.Error or XagmanOnhPhase.Completed or XagmanOnhPhase.Idle)
-            return;
-
-        if (onhPendingGoodbye is { } goodbye && CanSendOnhTell && !OnhTradeOpen && onhTradeBefore == null
-            && xagmanOnhPhase is (XagmanOnhPhase.TonyReceiving or XagmanOnhPhase.TonyAwaitOwnerCompletion)
-            && plugin.IpcClient.DropboxTryGetBusy(out var goodbyeBusy) && !goodbyeBusy)
-        {
-            onhPendingGoodbye = null;
-            TryReceiveXagmanOnhPairingTell(goodbye.Sender, goodbye.Text);
-            return;
-        }
-        if (DriveXagmanOnhExtendedPhase()) return;
         switch (xagmanOnhPhase)
         {
             case XagmanOnhPhase.StartCharacter:
@@ -468,31 +322,21 @@ public partial class SlaveWindow
             case XagmanOnhPhase.FoFindTony:
                 DriveXagmanOnhFoFindTony();
                 break;
-            case XagmanOnhPhase.FoAwaitReservation:
-                DriveXagmanOnhOwnerPairing();
-                break;
             case XagmanOnhPhase.FoGiving:
                 if (!TryConsumeXagmanOnhSubTaskCompletion())
                     return;
                 DriveXagmanOnhFoAfterGive();
                 break;
-            case XagmanOnhPhase.FoSettle:
-                DriveXagmanOnhFoSettle();
-                break;
-            case XagmanOnhPhase.FoSendDoneGil:
-                if (!TryConsumeXagmanOnhSubTaskCompletion())
-                    return;
-                DriveXagmanOnhFoAfterDoneGil();
-                break;
-
             case XagmanOnhPhase.TonySearch:
                 DriveXagmanOnhTonySearch();
                 break;
-            case XagmanOnhPhase.TonyAwaitConfirmation:
-                DriveXagmanOnhTonyPairing();
-                break;
             case XagmanOnhPhase.TonyReceiving:
                 DriveXagmanOnhTonyReceiving();
+                break;
+            case XagmanOnhPhase.ReturningHome:
+                if (!TryConsumeXagmanOnhSubTaskCompletion()) return;
+                if (onhReturnFailed) FailXagmanOnhRun(global::XASlave.Localization.UiMessage.Key("SF99490EDDEE7F06D"));
+                else FinishXagmanOnhCharacter(onhReturningFailed, onhReturningIncomplete, onhReturningRotation);
                 break;
         }
     }
@@ -548,7 +392,6 @@ public partial class SlaveWindow
         ClearXagmanExpectedTravelLogoutWindow();
         xagmanOnhSubTaskFailed = false;
         xagmanOnhEngagedPartner = string.Empty;
-        xagmanOnhWaitingLogged = false;
         xagmanActiveTradePartner = string.Empty;
         xagmanObservedDropboxBusy = false;
 
@@ -629,7 +472,7 @@ public partial class SlaveWindow
 
         AddXagmanCustomMeetingStep(steps, charKey, ShouldSkipStartup);
 
-        // Both roles must have Dropbox ready before negotiating collection.
+        // Prepare Dropbox before enabling delivery or receipt.
         {
             steps.Add(new TaskStep
             {
@@ -677,10 +520,9 @@ public partial class SlaveWindow
             return;
         }
 
-        xagmanOnhWaitingLogged = false;
         if (xagmanActiveRole == XagmanRole.Tony)
         {
-            // Stay closed until a requesting owner is bound and compatibility is confirmed.
+            // Arm passive receipt only after reaching the meeting point.
             if (!TrySetXagmanDropboxAutoAccept(false))
             {
                 FailXagmanOnhRun(global::XASlave.Localization.UiMessage.Format("SC96E9981A964BE11", xagmanActiveCharacter));
@@ -688,13 +530,13 @@ public partial class SlaveWindow
             }
             xagmanStatus = XagmanStatus.AtMeetSpot;
             xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage,
-                global::XASlave.Localization.UiMessage.Authored("Waiting for a valid owner collection request."));
+                global::XASlave.Localization.UiMessage.Format("S16EC8507B5298E96", xagmanActiveCharacter, GetXagmanActiveMeetWorld(), GetXagmanActiveMeetAetheryte()));
             SetXagmanOnhPhase(XagmanOnhPhase.TonySearch);
             return;
         }
 
-        if (ResolveXagmanItemsForOwner(plugin.Configuration.XagmanItems, xagmanActiveCharacter, out var unknown)
-            .Any(item => item.SelectorKind != XagmanItemSelectorKind.ExactItem) || unknown)
+        if (ResolveXagmanItemsForOwner(GetOnhGiveItems(plugin.Configuration), xagmanActiveCharacter, out var unknown)
+            .Any(item => !IsOnhGiveRule(item)) || unknown)
         {
             var reason = unknown ? global::XASlave.Localization.UiMessage.Key("SB764CDC0EAB71374")
                 : global::XASlave.Localization.UiMessage.Key("S3168A58264B0E7E8");
@@ -715,55 +557,11 @@ public partial class SlaveWindow
 
     // ---- Presence / proximity helpers ----
 
-    // Roster order is informational. Discover the closest exact eligible actor;
-    // temporarily deferred busy Tonys do not block other available candidates.
-    private string FindNearbyXagmanOnhRosterMember(IReadOnlyList<string> roster, ISet<string> exclude, out Vector3 position)
-    {
-        position = default;
-        var local = Plugin.ObjectTable.LocalPlayer;
-        if (local == null)
-            return string.Empty;
-
-        var best = string.Empty;
-        var bestDistance = float.MaxValue;
-        foreach (var key in roster)
-        {
-            var name = key.Trim();
-            if (!IsXagmanOnhFullKey(name) || (exclude.Contains(name) && !CanUseRetiredOnhSupplier(name))
-                || !IsXagmanOnhPartnerInActiveRegion(name)
-                || (xagmanActiveRole == XagmanRole.FranchiseOwner && (IsXagmanOnhTonyDeferred(name)
-                    || HasOnhAttemptedSupplier(xagmanActiveCharacter, name))))
-                continue;
-            var actor = FindXagmanOnhPlayer(name);
-            if (actor == null) continue;
-            var distance = Vector3.Distance(actor.Position, local.Position);
-            if (distance <= XagmanOnhScanRadius && distance < bestDistance)
-            {
-                bestDistance = distance;
-                best = GetXagmanOnhActorKey(actor);
-                position = actor.Position;
-            }
-        }
-        return best;
-    }
-
-    private bool TryGetXagmanObjectPosition(string nameOrKey, out Vector3 position)
-    {
-        position = default;
-        var actor = FindXagmanOnhPlayer(nameOrKey);
-        if (actor == null) return false;
-        position = actor.Position;
-        return true;
-    }
-
-    private bool IsXagmanOnhPartnerPresent(string nameOrKey)
-        => TryGetXagmanObjectPosition(nameOrKey, out _);
-
     // ---- Advancement / completion ----
 
     private void AdvanceXagmanOnhCharacter(bool failed, bool incomplete = false, bool rotateForFull = false)
     {
-        if (xagmanOnhRegionalMatching && xagmanActiveRole == XagmanRole.Tony
+        if ((xagmanOnhRegionalMatching || rotateForFull) && xagmanActiveRole == XagmanRole.Tony
             && !IsXagmanOnhRegionComplete() && !HasXagmanOnhNextTonyInRegion())
         {
             if (!plugin.TaskRunner.IncompleteCharacters.Contains(xagmanActiveCharacter))
@@ -802,7 +600,7 @@ public partial class SlaveWindow
             return;
         ClearXagmanFocusTarget();
 
-        // A supplier switch or deferred owner visit does not finish the character.
+        // A collector rotation preserves outstanding owner visits.
         if (onhScheduledRelog && !failed && !incomplete)
         {
             onhScheduledRelog = false;
@@ -820,7 +618,7 @@ public partial class SlaveWindow
         {
             var next = xagmanOnhRunList.Where(k => !onhLocalFinished.Contains(k))
                 .OrderByDescending(IsXagmanOnhPartnerInActiveRegion)
-                .ThenBy(k => onhOwnerVisits.ContainsKey(k)).FirstOrDefault();
+                .FirstOrDefault();
             xagmanOnhIndex = next == null ? xagmanOnhRunList.Count : xagmanOnhRunList.IndexOf(next);
         }
         if (xagmanActiveRole == XagmanRole.Tony && IsXagmanOnhRegionComplete())
@@ -854,14 +652,13 @@ public partial class SlaveWindow
         bool NeedsRetry(string key) => runner.FailedCharacters.Contains(key) || runner.IncompleteCharacters.Contains(key);
         if (xagmanActiveRole == XagmanRole.FranchiseOwner)
         {
-            if (NeedsRetry(character) || onhPendingNeeds.ContainsKey(character)) return;
+            if (NeedsRetry(character)) return;
             var index = cfg.XagmanFranchiseCharacters.FindIndex(key => string.Equals(key, character, StringComparison.OrdinalIgnoreCase));
             if (xagmanFranchiseSelectedIndices.Remove(index)) InvalidateXagmanTradeCapacityForecast();
             return;
         }
 
-        // A Tony can be recalled after a supplier switch. Release that region's
-        // selected collectors and spares together once all its owners confirmed.
+        // Release the regional collectors and spares together after the last owner finishes.
         if (!GetXagmanOnhPartnerRoster().Where(IsXagmanOnhPartnerInActiveRegion).All(xagmanOnhCompletedPartners.Contains)) return;
         var finished = xagmanOnhRunList.Where(IsXagmanOnhPartnerInActiveRegion)
             .Where(key => !NeedsRetry(key)).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -888,7 +685,6 @@ public partial class SlaveWindow
             return;
         }
 
-        UnhookXagmanOnhChat();
         var runner = plugin.TaskRunner;
         var steps = new List<TaskStep>();
         AddXagmanCompletionDatabasePullStep(steps);

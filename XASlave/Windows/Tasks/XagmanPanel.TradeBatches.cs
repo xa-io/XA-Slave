@@ -169,7 +169,7 @@ public partial class SlaveWindow
         if (!TryValidateXagmanBatchLocalVersions(run, out failure)
             || (validateSupply == null && !TryRequireXagmanTradeVersions(out failure)))
             return false;
-        ResetXagmanTradeCapacityExchange(notifyRemote: false);
+        ResetXagmanTradeCapacityExchange();
         run.RequestId = Guid.NewGuid().ToString("N");
         run.StartedAt = DateTime.UtcNow;
         run.QuietSince = DateTime.MinValue;
@@ -247,7 +247,9 @@ public partial class SlaveWindow
             if (!plugin.IpcClient.DropboxTryGetBusy(out var busy))
                 return FailXagmanTradeBatch("Dropbox activity is unreadable; remaining items were not dispatched.", out failure);
             var tradeOpen = AddonHelper.IsAddonVisible("Trade");
-            if (run.Trading && !IsXagmanTradeCapacityBindingCurrent(run.RequestId, out failure))
+            var collectorDeparted = run.OutsideNetwork && run.Trading
+                && FindXagmanOnhPlayer(run.Partner)?.EntityId != onhPairPartnerEntityId;
+            if (run.Trading && !collectorDeparted && !IsXagmanTradeCapacityBindingCurrent(run.RequestId, out failure))
                 return FailXagmanTradeBatch(failure, out failure);
             if (!run.Trading)
             {
@@ -323,10 +325,15 @@ public partial class SlaveWindow
             var kind = GetXagmanBoundedTradeFailureKind(out var text);
             if (run.OutsideNetwork && IsXagmanOnhCollectionTransfer)
             {
-                if (onhReceiverSawBagError)
+                if (!run.Stopping && (now - run.StartedAt).TotalSeconds > 60)
                 {
                     kind = XagmanTradeFailureKind.TradeNotComplete;
-                    text = "ONH receiver reported insufficient inventory space";
+                    text = "ONH delivery stopped making progress.";
+                }
+                else if (collectorDeparted)
+                {
+                    kind = XagmanTradeFailureKind.TradeCanceled;
+                    text = "The active ONH collector left before delivery settled.";
                 }
                 else if (onhCollectionCancellationObserved && !IsXagmanInventoryCapacityFailure(text))
                 {
@@ -414,7 +421,7 @@ public partial class SlaveWindow
                 CancelXagmanTradeBatch();
                 return XagmanBatchProgress.Completed;
             }
-            if (!run.RecoveringCapacity)
+            if (!run.RecoveringCapacity && !run.OutsideNetwork)
                 return FailXagmanTradeBatch("Dropbox ended with undelivered quantities and no inventory-space rejection.", out failure);
             if (run.OutsideNetwork)
             {

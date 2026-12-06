@@ -30535,4 +30535,23 @@ e aciona o salvamento no XA Database após cada etapa de moradia.</value>
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>Concedido pela participação na primeira campanha de arrecadação para uma atualização.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Os Franchise Owners entregam itens aos Tonys autorizados que estiverem por perto. Tony aceita entregas de proprietários autorizados. Ambos usam a proximidade e a atividade de troca sem enviar mensagens no chat.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>O ONH aceita apenas regras de entrega de itens específicos.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>Faltam cerca de {0} espaços. Selecione mais Tonys e troque as listas atualizadas.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>Faltam dados de espaço para {0} personagens. Os totais incluem apenas personagens com dados.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Espaços livres dos Tonys</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>Espaços de entrega FO (est.)</value>
+  </data>
 </root>

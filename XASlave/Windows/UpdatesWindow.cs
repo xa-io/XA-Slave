@@ -23,6 +23,17 @@ public sealed class UpdatesWindow : Window
     {
         new VersionEntry
         {
+            Header = "v0.0.0.75 - 2026-12-06",
+            Lines =
+            [
+                "- Updated ONH capacity forecasts on both clients. FO exports estimated delivery slots per character and Tony exports free bag slots. Both sides compare roster totals and flag shortages before trading. FO item lists support Give rules only.",
+                "- Changed Outside Network Helper to delivery only. Franchise Owners give planned items and Tony receives from approved owners. ONH uses no chat messages or gil handshakes. Update both clients.",
+                "- ONH detects approved characters within 100 yalms, waits five seconds after sighting, then checks movement and range once per second. With meeting coordinates set, FO waits within six yalms to trade. Without coordinates, FO approaches a stationary Tony.",
+                "- After an interrupted delivery, FO keeps the undelivered items and waits for another approved Tony. Tony marks a delivery complete after 15 seconds without further trading.",
+            ],
+        },
+        new VersionEntry
+        {
             Header = "v0.0.0.74 - 2026-12-06",
             Lines =
             [

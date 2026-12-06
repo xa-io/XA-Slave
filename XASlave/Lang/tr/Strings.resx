@@ -30535,4 +30535,23 @@ Arsa tekliflerine erişebilmek için bunu 6. rütbe ve üzerindeyken yapmak en i
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>İlk yama bağış kampanyasına katılanlara verilir.</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Franchise Owner, yakındaki onaylı Tony karakterlerine eşya teslim eder. Tony, onaylı sahiplerden gelen teslimatları kabul eder. Her iki rol de sohbet mesajı göndermeden yakınlığı ve takas etkinliğini kullanır.</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH yalnızca belirli eşyalar için verme kurallarını kabul eder.</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>Tahminen {0} çanta yuvası eksik. Daha fazla Tony seçip güncel listeleri takas edin.</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>{0} karakter için yuva bilgisi eksik. Toplamlara yalnızca ölçülen karakterler dahildir.</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Tony boş yuvaları</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>FO teslimat yuvaları (tah.)</value>
+  </data>
 </root>

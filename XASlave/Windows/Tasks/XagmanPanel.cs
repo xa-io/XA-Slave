@@ -212,6 +212,9 @@ public partial class SlaveWindow
         (global::XASlave.Localization.UiLocale.Native("S909DBA6D731A8115"), XagmanItemMode.TopUp, XagmanItemApplicability.HasSubmarines),
         (global::XASlave.Localization.UiLocale.Native("S28B6E331FEA57A34"), XagmanItemMode.TopUp, XagmanItemApplicability.HasRetainers),
     };
+    private static readonly (string Label, XagmanItemMode Mode, XagmanItemApplicability Applicability)[] xagmanGivePolicyOptions =
+        xagmanItemPolicyOptions.Where(option => option.Mode == XagmanItemMode.Give).ToArray();
+    private static readonly string[] xagmanGivePolicyLabels = xagmanGivePolicyOptions.Select(option => option.Label).ToArray();
     private static readonly string[] xagmanItemPolicyLabels = xagmanItemPolicyOptions
         .Select(option => option.Label)
         .ToArray();
@@ -621,12 +624,9 @@ public partial class SlaveWindow
             : !string.IsNullOrWhiteSpace(cfg.XagmanTargetWorld) && !string.IsNullOrWhiteSpace(cfg.XagmanTargetAetheryte);
         // ONH partners configure their own matching regional destinations without a peer hub.
         var hasOnhMeet = hasMeetDestination;
-        var hasGreenValueSelectors = HasXagmanGreenValueSelectors(cfg.XagmanItems);
         var canStartTony = !xagmanRunning && allRequired && selectedTonyChars.Count > 0
-            && !(onh && hasGreenValueSelectors)
             && (onh ? hasOnhMeet : (localXagmanPeerConnected && hasMeetDestination));
         var canStartOwners = !xagmanRunning && allRequired && selectedFranchiseChars.Count > 0
-            && !(onh && hasGreenValueSelectors)
             && (onh ? hasOnhMeet : localXagmanPeerConnected);
         DrawXagmanNetworkRecoveryControls();
         DrawXagmanLoginRecoveryControls();
@@ -638,9 +638,7 @@ public partial class SlaveWindow
                 canStartTony,
                 onh ? (SysAction)StartXagmanOnhRun : StartXagmanTonyTask,
                 onh
-                    ? (hasGreenValueSelectors
-                        ? global::XASlave.Localization.UiLocale.Get("S52E2A9B2856BFE07")
-                        : !allRequired
+                    ? (!allRequired
                         ? global::XASlave.Localization.UiLocale.Get("S0A4C6C0B785E7FB1")
                         : !hasOnhMeet
                             ? global::XASlave.Localization.UiLocale.Get("S9E70E13B0B474D59")
@@ -695,9 +693,7 @@ public partial class SlaveWindow
                 canStartOwners,
                 onh ? (SysAction)StartXagmanOnhRun : () => StartXagmanFranchiseTask(),
                 onh
-                    ? (hasGreenValueSelectors
-                        ? global::XASlave.Localization.UiLocale.Get("S52E2A9B2856BFE07")
-                        : !allRequired
+                    ? (!allRequired
                         ? global::XASlave.Localization.UiLocale.Get("S0A4C6C0B785E7FB1")
                         : !hasOnhMeet
                             ? global::XASlave.Localization.UiLocale.Get("S9E70E13B0B474D59")
@@ -727,14 +723,14 @@ public partial class SlaveWindow
         if (cfg.XagmanRole == XagmanRole.Tony)
         {
             DrawXagmanTonyTable(cfg);
-            DrawXagmanTradeCapacityForecast(cfg);
+            if (!onh) DrawXagmanTradeCapacityForecast(cfg);
         }
         else
         {
             DrawXagmanFranchiseTable(cfg);
-            DrawXagmanOwnerForecasts(cfg);
+            if (!onh) DrawXagmanOwnerForecasts(cfg);
         }
-        DrawXagmanGreenValueForecasts(cfg);
+        if (!onh) DrawXagmanGreenValueForecasts(cfg);
         DrawXagmanSubmarineRates(cfg);
         if (onh)
         {
@@ -751,9 +747,7 @@ public partial class SlaveWindow
         }
         else
         {
-            DrawXagmanItemSection(global::XASlave.Localization.UiLocale.Get("S9B98DDD4B1568472"), cfg.XagmanItems, "xagmanItems");
-            if (onh && hasGreenValueSelectors)
-                ImGui.TextColored(new Vector4(1.0f, 0.55f, 0.25f, 1.0f), global::XASlave.Localization.UiLocale.Get("S3168A58264B0E7E8"));
+            DrawXagmanItemSection(global::XASlave.Localization.UiLocale.Get("S9B98DDD4B1568472"), onh ? GetOnhGiveItems(cfg) : cfg.XagmanItems, onh ? "xagmanOnhItems" : "xagmanItems", giveOnly: onh);
             if (onh)
             {
                 ImGui.Spacing();
@@ -881,26 +875,29 @@ public partial class SlaveWindow
             xagmanTonySelectedIndices.Clear();
             InvalidateXagmanTradeCapacityForecast();
         }
-        ImGui.SameLine();
-        if (global::XASlave.Localization.UiNative.Button((global::XASlave.Localization.UiLocale.Native("S75D7036745455F64") + "##xagmanTonyMatching")))
-            SelectXagmanTonyCharactersWithMatchingItems(XagmanAutoRetainerMatchScope.All);
-        var tonyMatchingButtonHovered = ImGui.IsItemHovered();
-        using (var imguiScope808 = ImRaii.ContextPopupItem("##xagmanTonyMatchingContext"))
-        if (imguiScope808)
+        if (!cfg.XagmanOutsideNetworkHelper)
         {
-            if (global::XASlave.Localization.UiNative.MenuItem(global::XASlave.Localization.UiLocale.Native("SE0DCC8DAB98DEDD8")))
-                SelectXagmanTonyCharactersWithMatchingItems(XagmanAutoRetainerMatchScope.Retainers);
-            if (global::XASlave.Localization.UiNative.MenuItem(global::XASlave.Localization.UiLocale.Native("SF196D8C4A5BAA603")))
-                SelectXagmanTonyCharactersWithMatchingItems(XagmanAutoRetainerMatchScope.Submarines);
-            ImGui.Separator();
-            if (global::XASlave.Localization.UiNative.MenuItem(global::XASlave.Localization.UiLocale.Native("SE87B93418ADE7971")))
-                SelectXagmanTonyCharactersWithMatchingItems(XagmanAutoRetainerMatchScope.WithoutRetainers);
-            if (global::XASlave.Localization.UiNative.MenuItem(global::XASlave.Localization.UiLocale.Native("SB3A4CF3453680810")))
-                SelectXagmanTonyCharactersWithMatchingItems(XagmanAutoRetainerMatchScope.WithoutSubmarines);
+            ImGui.SameLine();
+            if (global::XASlave.Localization.UiNative.Button((global::XASlave.Localization.UiLocale.Native("S75D7036745455F64") + "##xagmanTonyMatching")))
+                SelectXagmanTonyCharactersWithMatchingItems(XagmanAutoRetainerMatchScope.All);
+            var tonyMatchingButtonHovered = ImGui.IsItemHovered();
+            using (var imguiScope808 = ImRaii.ContextPopupItem("##xagmanTonyMatchingContext"))
+            if (imguiScope808)
+            {
+                if (global::XASlave.Localization.UiNative.MenuItem(global::XASlave.Localization.UiLocale.Native("SE0DCC8DAB98DEDD8")))
+                    SelectXagmanTonyCharactersWithMatchingItems(XagmanAutoRetainerMatchScope.Retainers);
+                if (global::XASlave.Localization.UiNative.MenuItem(global::XASlave.Localization.UiLocale.Native("SF196D8C4A5BAA603")))
+                    SelectXagmanTonyCharactersWithMatchingItems(XagmanAutoRetainerMatchScope.Submarines);
+                ImGui.Separator();
+                if (global::XASlave.Localization.UiNative.MenuItem(global::XASlave.Localization.UiLocale.Native("SE87B93418ADE7971")))
+                    SelectXagmanTonyCharactersWithMatchingItems(XagmanAutoRetainerMatchScope.WithoutRetainers);
+                if (global::XASlave.Localization.UiNative.MenuItem(global::XASlave.Localization.UiLocale.Native("SB3A4CF3453680810")))
+                    SelectXagmanTonyCharactersWithMatchingItems(XagmanAutoRetainerMatchScope.WithoutSubmarines);
 
+            }
+            if (tonyMatchingButtonHovered)
+                ImGui.SetTooltip(global::XASlave.Localization.UiLocale.Get("SB2D7E684D684571D"));
         }
-        if (tonyMatchingButtonHovered)
-            ImGui.SetTooltip(global::XASlave.Localization.UiLocale.Get("SB2D7E684D684571D"));
         if (TryGetLoggedInXagmanCurrentCharacter(out var currentTonyCharacter))
         {
             ImGui.SameLine();
@@ -1607,7 +1604,7 @@ public partial class SlaveWindow
         string context)
     {
         ClearXagmanOwnerPolicyRunCapabilities();
-        if (!HasXagmanConditionalItemPolicies(plugin.Configuration.XagmanItems))
+        if (!HasXagmanConditionalItemPolicies(plugin.Configuration.XagmanOutsideNetworkHelper ? GetOnhGiveItems(plugin.Configuration) : plugin.Configuration.XagmanItems))
             return true;
 
         if (!TryRefreshXagmanAutoRetainerData(XagmanMatchSelectionTarget.FranchiseOwner, out _))
@@ -2253,9 +2250,10 @@ public partial class SlaveWindow
             ImGui.CloseCurrentPopup();
     }
 
-    private void DrawXagmanItemSection(string title, List<XagmanItemEntry> items, string id, bool searchOnly = false, bool allowGil = true)
+    private void DrawXagmanItemSection(string title, List<XagmanItemEntry> items, string id, bool searchOnly = false, bool allowGil = true, bool giveOnly = false)
     {
         ImGui.TextColored(new Vector4(0.4f, 0.8f, 1.0f, 1.0f), title);
+        if (giveOnly) ImGui.TextDisabled(global::XASlave.Localization.UiLocale.Get("S048A411715D05966"));
         if (searchOnly)
             ImGui.TextDisabled(global::XASlave.Localization.UiLocale.Get("S063B8072048B0B1F"));
         if (global::XASlave.Localization.UiNative.Button((global::XASlave.Localization.UiLocale.Native("S054BCBBE578E1D87") + $"##{id}AddItem")))
@@ -2263,7 +2261,7 @@ public partial class SlaveWindow
         using (var imguiScope2000 = ImRaii.Popup($"{id}AddItemPopup"))
         if (imguiScope2000)
         {
-            if (!searchOnly)
+            if (!searchOnly && !giveOnly)
             {
                 ImGui.TextDisabled(global::XASlave.Localization.UiLocale.Get("S7EC7BE8BB725DBE7"));
                 foreach (var selectorKind in new[]
@@ -2371,7 +2369,7 @@ public partial class SlaveWindow
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(global::XASlave.Localization.UiLocale.Get("SFCAC9E1CFE13EA04"));
 
-        if (!searchOnly)
+        if (!searchOnly && !giveOnly)
         {
             ImGui.SameLine();
             if (global::XASlave.Localization.UiNative.Button((global::XASlave.Localization.UiLocale.Native("S63CA100A355C5C9A") + $"##{id}SetAll")))
@@ -2385,14 +2383,14 @@ public partial class SlaveWindow
             SaveXagmanSharedItemsState();
             ClearXagmanItemSearch();
         }
-        if (!searchOnly && plugin.Configuration.XagmanRole == XagmanRole.FranchiseOwner)
+        if (!giveOnly && !searchOnly && plugin.Configuration.XagmanRole == XagmanRole.FranchiseOwner)
             DrawXagmanRestockFarmersPopup(items, id);
         if (!string.IsNullOrEmpty(arImportStatus) && DateTime.UtcNow < arImportStatusExpiry)
         {
             ImGui.SameLine();
             ImGui.TextColored(GetXagmanStatusColor(arImportStatus), global::XASlave.Localization.UiMessage.Resolve(ref arImportStatusUiMessage, arImportStatus));
         }
-        if (!searchOnly && HasXagmanConditionalItemPolicies(items))
+        if (!giveOnly && !searchOnly && HasXagmanConditionalItemPolicies(items))
         {
             var cfg = plugin.Configuration;
             var disableCollectionFirstToggle = xagmanRunning || cfg.XagmanOutsideNetworkHelper;
@@ -2416,7 +2414,7 @@ public partial class SlaveWindow
 
         DrawXagmanSavedListsPopup(title, items, id, searchOnly);
         DrawXagmanExportPopup(title, items, id, searchOnly);
-        if (!searchOnly)
+        if (!searchOnly && !giveOnly)
             DrawXagmanMassModePopup(items, id);
 
         var tableColumnCount = searchOnly ? 6 : 8;
@@ -2512,8 +2510,8 @@ public partial class SlaveWindow
                     ImGui.TableNextColumn();
                     var policyIndex = GetXagmanItemPolicyOptionIndex(item);
                     ImGui.SetNextItemWidth(-1f);
-                    var policyOptions = isGreenSelector ? xagmanGreenItemPolicyOptions : xagmanItemPolicyOptions;
-                    var policyLabels = isGreenSelector ? xagmanGreenItemPolicyLabels : xagmanItemPolicyLabels;
+                    var policyOptions = giveOnly ? xagmanGivePolicyOptions : isGreenSelector ? xagmanGreenItemPolicyOptions : xagmanItemPolicyOptions;
+                    var policyLabels = giveOnly ? xagmanGivePolicyLabels : isGreenSelector ? xagmanGreenItemPolicyLabels : xagmanItemPolicyLabels;
                     if (global::XASlave.Localization.UiNative.Combo($"##{id}Mode{i}", ref policyIndex, policyLabels, policyLabels.Length))
                     {
                         var option = policyOptions[Math.Clamp(policyIndex, 0, policyOptions.Length - 1)];
@@ -2769,6 +2767,11 @@ public partial class SlaveWindow
                 return false;
             }
         }
+        if (ReferenceEquals(items, plugin.Configuration.XagmanOnhGiveItems) && !package.Items.All(IsOnhGiveRule))
+        {
+            message = global::XASlave.Localization.UiMessage.Key("S048A411715D05966");
+            return false;
+        }
         var importedItems = CloneXagmanItems(package.Items, searchOnly);
         items.Clear();
         items.AddRange(importedItems);
@@ -2810,7 +2813,7 @@ public partial class SlaveWindow
                 ItemId = resolvedItem.ItemId,
                 ItemName = resolvedItem.ItemName,
                 IsHq = false,
-                Mode = searchOnly ? XagmanItemMode.Give : XagmanItemMode.Balance,
+                Mode = searchOnly || ReferenceEquals(items, plugin.Configuration.XagmanOnhGiveItems) ? XagmanItemMode.Give : XagmanItemMode.Balance,
                 Quantity = searchOnly ? 0 : quantity,
             });
         }
@@ -2822,7 +2825,7 @@ public partial class SlaveWindow
                 ItemId = group.Key,
                 ItemName = group.First().ItemName,
                 IsHq = false,
-                Mode = searchOnly ? XagmanItemMode.Give : XagmanItemMode.Balance,
+                Mode = searchOnly || ReferenceEquals(items, plugin.Configuration.XagmanOnhGiveItems) ? XagmanItemMode.Give : XagmanItemMode.Balance,
                 Quantity = searchOnly ? 0 : Math.Max(0, group.Sum(item => item.Quantity)),
             })
             .OrderBy(item => item.ItemId)
@@ -2876,7 +2879,7 @@ public partial class SlaveWindow
                     ItemId = resolvedItem.ItemId,
                     ItemName = resolvedItem.ItemName,
                     IsHq = hqGroup.Key,
-                    Mode = searchOnly ? XagmanItemMode.Give : XagmanItemMode.Balance,
+                    Mode = searchOnly || ReferenceEquals(items, plugin.Configuration.XagmanOnhGiveItems) ? XagmanItemMode.Give : XagmanItemMode.Balance,
                     Quantity = searchOnly ? 0 : Math.Max(0, quantity),
                 });
             }
@@ -2895,7 +2898,7 @@ public partial class SlaveWindow
                 ItemId = group.Key.ItemId,
                 ItemName = group.First().ItemName,
                 IsHq = group.Key.IsHq,
-                Mode = searchOnly ? XagmanItemMode.Give : XagmanItemMode.Balance,
+                Mode = searchOnly || ReferenceEquals(items, plugin.Configuration.XagmanOnhGiveItems) ? XagmanItemMode.Give : XagmanItemMode.Balance,
                 Quantity = searchOnly ? 0 : Math.Max(0, group.Sum(item => item.Quantity)),
             })
             .OrderBy(item => item.ItemId)
@@ -4973,7 +4976,8 @@ public partial class SlaveWindow
     {
         ClearXagmanMatchingSelectionCaches();
         var cfg = plugin.Configuration;
-        var hasConditionalPolicies = HasXagmanConditionalItemPolicies(cfg.XagmanItems);
+        var ownerRules = cfg.XagmanOutsideNetworkHelper ? GetOnhGiveItems(cfg) : cfg.XagmanItems;
+        var hasConditionalPolicies = HasXagmanConditionalItemPolicies(ownerRules);
         var arByCharacter = new Dictionary<string, AutoRetainerConfigReader.ArCharacterInfo>(StringComparer.OrdinalIgnoreCase);
         if ((scope != XagmanAutoRetainerMatchScope.All || hasConditionalPolicies) &&
             !TryRefreshXagmanAutoRetainerData(XagmanMatchSelectionTarget.FranchiseOwner, out arByCharacter))
@@ -5007,7 +5011,7 @@ public partial class SlaveWindow
             return;
         }
 
-        var items = cfg.XagmanItems
+        var items = ownerRules
             .Where(item => ShouldIncludeXagmanMatchingSelectionItem(item, ignoreGil))
             .ToList();
         if (items.Count == 0)
@@ -5552,6 +5556,12 @@ public partial class SlaveWindow
 
     private void LoadXagmanNamedItemList(XagmanNamedItemList saved, List<XagmanItemEntry> items, bool searchOnly = false)
     {
+        if (ReferenceEquals(items, plugin.Configuration.XagmanOnhGiveItems) && !saved.Items.All(IsOnhGiveRule))
+        {
+            arImportStatus = global::XASlave.Localization.UiMessage.Store(ref arImportStatusUiMessage, global::XASlave.Localization.UiMessage.Key("S048A411715D05966"));
+            arImportStatusExpiry = DateTime.UtcNow.AddSeconds(8);
+            return;
+        }
         items.Clear();
         items.AddRange(CloneXagmanItems(saved.Items, searchOnly));
         SaveXagmanSharedItemsState();
@@ -5563,6 +5573,7 @@ public partial class SlaveWindow
 
     private void SaveXagmanSharedItemsState()
     {
+        onhCapacityDirty = true;
         ResetXagmanMatchingCharacterSelection();
         InvalidateXagmanTradeCapacityForecast();
         plugin.Configuration.XagmanSharedItemsMigrationComplete = true;

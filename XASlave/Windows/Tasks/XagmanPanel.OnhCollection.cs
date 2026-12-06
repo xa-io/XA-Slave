@@ -11,8 +11,6 @@ public partial class SlaveWindow
 {
     private bool onhCollectionTransferActive;
     private bool onhCollectionCancellationObserved;
-    private bool onhCollectionPartnerUnavailable;
-    private bool onhCollectionSettlementConfirmed;
     private bool onhCollectionLocalCleanup;
     private bool onhCollectionTradeAdmitted;
     private bool onhCollectionHeld;
@@ -28,26 +26,11 @@ public partial class SlaveWindow
     private string onhTradeCancelledMessage = string.Empty;
     private string onhTradeCompletedMessage = string.Empty;
     private DateTime onhCollectionAdmittedAt;
-    private string onhSaleReturnRecipient = string.Empty;
-    private string onhSaleReturnLocalCharacter = string.Empty;
-    private string onhSaleReturnText = string.Empty;
-    private DateTime onhSaleReturnUntil;
-    private bool onhSaleReturnUnavailable;
-    private bool onhSaleReturnAcknowledged;
-    private string onhSaleAckRecipient = string.Empty;
-    private string onhSaleAckLocalCharacter = string.Empty;
-    private string onhSaleAckNoticeText = string.Empty;
-    private string onhSaleAckText = string.Empty;
-    private uint onhSaleAckPartnerEntityId;
-    private uint onhSaleAckLocalEntityId;
-    private DateTime onhSaleAckUntil;
-
     private bool IsXagmanOnhCollectionTransfer => xagmanRunning
         && plugin.Configuration.XagmanOutsideNetworkHelper
         && xagmanActiveRole == XagmanRole.FranchiseOwner
         && xagmanOnhPhase == XagmanOnhPhase.FoGiving
-        && onhCollectionTransferActive && !onhCollectionHeld
-        && onhOutgoingSignalAmount == 0;
+        && onhCollectionTransferActive && !onhCollectionHeld;
 
     private bool TryStartXagmanOnhCollectionObservation()
     {
@@ -89,7 +72,6 @@ public partial class SlaveWindow
     private void ResetXagmanOnhCollection()
     {
         onhCollectionTransferActive = onhCollectionCancellationObserved = false;
-        onhCollectionPartnerUnavailable = onhCollectionSettlementConfirmed = false;
         onhCollectionLocalCleanup = onhCollectionTradeAdmitted = false;
         onhCollectionSession = onhCollectionCharacter = onhCollectionPartner = string.Empty;
         onhCollectionEntityId = 0;
@@ -116,8 +98,8 @@ public partial class SlaveWindow
 
     private void ObserveXagmanOnhCollectionTradeStart(uint entityId)
     {
-        if (!IsXagmanOnhCollectionTransfer || !IsXagmanOnhPairReady
-            || onhCollectionPartnerUnavailable || onhCollectionCancellationObserved
+        if (!IsXagmanOnhCollectionTransfer
+            || onhCollectionCancellationObserved
             || onhCollectionLocalCleanup || !plugin.TaskRunner.IsRunning) return;
         var actor = FindXagmanOnhPlayer(xagmanOnhEngagedPartner);
         if (actor == null || actor.EntityId != entityId) return;
@@ -132,6 +114,17 @@ public partial class SlaveWindow
 
     private void ObserveXagmanOnhCollectionMessage(MessageLogEntry entry)
     {
+        if (Plugin.Framework.IsInFrameworkUpdateThread && xagmanOnhPhase == XagmanOnhPhase.TonyReceiving
+            && !onhCollectionLocalCleanup && !onhIncomingRefusalPending && ((int)entry.ChatType & 0x7f) == 57
+            && entry.CapturedUtc >= onhTradeStarted)
+        {
+            if (entry.Message.Equals(onhTradeCancelledMessage, StringComparison.Ordinal)) onhReceiverCancelled = true;
+            if (entry.Message.Equals(onhTradeCompletedMessage, StringComparison.Ordinal))
+            {
+                onhReceiverTraded = true;
+                onhLastActivity = DateTime.UtcNow;
+            }
+        }
         // Consume only fresh delivered events, never the retained chat snapshot or visible _TextError.
         if (!Plugin.Framework.IsInFrameworkUpdateThread || !IsXagmanOnhCollectionTransfer
             || !onhCollectionTradeAdmitted || onhCollectionLocalCleanup
@@ -195,7 +188,7 @@ public partial class SlaveWindow
             HoldXagmanOnhCollection("Could not suppress provider confirmation for a refused incoming trade.");
             return false;
         }
-        if (onhCollectionTransferActive || xagmanTradeBatch != null || plugin.TaskRunner.IsRunning)
+        if (onhCollectionTransferActive || xagmanTradeBatch != null)
             HoldXagmanOnhCollection("An unrelated incoming trade interrupted an active transfer; goals are retained for review.");
         return true;
     }
@@ -214,131 +207,8 @@ public partial class SlaveWindow
         if (onhAdmissionProvider == null || !plugin.DropboxQueue.TryConfirmXagmanAcceptanceSuppressed(onhAdmissionProvider, out _))
         { HoldXagmanOnhCollection("The refused trade's provider state could not be confirmed."); return false; }
         onhIncomingRefusalPending = false;
-        if (IsXagmanOnhPairReady && xagmanOnhPhase is XagmanOnhPhase.TonyReceiving or XagmanOnhPhase.FoReceiving
-            or XagmanOnhPhase.FoSettle or XagmanOnhPhase.FoAwaitSale)
+        if (xagmanActiveRole == XagmanRole.Tony && xagmanOnhPhase is XagmanOnhPhase.TonySearch or XagmanOnhPhase.TonyReceiving)
             return TryRequireXagmanReceiverAutoAccept(global::XASlave.Localization.UiMessage.Authored("ONH receiver ready"));
         return true;
-    }
-
-    private bool TryRetireXagmanOnhCollectionPartner()
-    {
-        if (!onhCollectionPartnerUnavailable) return false;
-        if (!onhCollectionSettlementConfirmed || OnhTradeOpen || Plugin.Condition[ConditionFlag.TradeOpen]
-            || !plugin.IpcClient.DropboxTryGetBusy(out var busy) || busy
-            || !TrySetXagmanDropboxAutoAccept(false))
-        {
-            HoldXagmanOnhCollection("The old collection exchange is not confirmed closed and idle.");
-            return true;
-        }
-        ReleaseXagmanOnhOwnerPartner(true);
-        return true;
-    }
-
-    private bool TryReceiveXagmanOnhSaleReturn(string[] parts, Dalamud.Game.Text.SeStringHandling.Payloads.PlayerPayload sender)
-    {
-        if (parts.Length != 7 || parts[0] != "/xa" || parts[1] != "onh"
-            || parts[3] is not ("returned" or "unavailable" or "returned-ack" or "unavailable-ack")) return false;
-        if (onhCollectionHeld || onhIncomingRefusalPending
-            || !TryRequireXagmanOnhProviderIdentity(out _)
-            || !TryGetXagmanOnhPairingSender(sender, out var actor, out var key)
-            || parts[4] != XagmanTradeVersionPolicy.Revision.ToString(CultureInfo.InvariantCulture)
-            || !TryGetXagmanTradeVersions(out var localSlave, out var localDropbox, out _)
-            || !TryMatchXagmanTradeVersions(parts[5], parts[6], localSlave, localDropbox, out _)) return true;
-        var text = string.Join(' ', parts);
-        if (parts[3] is "returned-ack" or "unavailable-ack")
-        {
-            if (xagmanActiveRole != XagmanRole.Tony || xagmanOnhPhase != XagmanOnhPhase.TonyAwaitSaleResolution
-                || onhSaleReturnText.Length == 0 || DateTime.UtcNow >= onhSaleReturnUntil || parts[2] != onhSession
-                || !key.Equals(onhSaleReturnRecipient, StringComparison.OrdinalIgnoreCase)
-                || parts[3] != (onhSaleReturnUnavailable ? "unavailable-ack" : "returned-ack")
-                || !TryAcceptXagmanOnhPeerVersions(parts[2], parts[5], parts[6], sender, false, out _)) return true;
-            onhSaleReturnAcknowledged = true;
-            return true;
-        }
-        // A duplicate notice can outlive the old exchange. Replay only its exact bounded
-        // receipt; never apply it to a newly paired owner or mutate that exchange.
-        if (xagmanActiveRole == XagmanRole.FranchiseOwner && text == onhSaleAckNoticeText
-            && DateTime.UtcNow < onhSaleAckUntil && xagmanActiveCharacter == onhSaleAckLocalCharacter
-            && key.Equals(onhSaleAckRecipient, StringComparison.OrdinalIgnoreCase)
-            && actor.EntityId == onhSaleAckPartnerEntityId && Plugin.ObjectTable.LocalPlayer?.EntityId == onhSaleAckLocalEntityId)
-        {
-            SendXagmanOnhSaleResolutionTell(onhSaleAckRecipient, onhSaleAckText);
-            return true;
-        }
-        if (xagmanActiveRole != XagmanRole.FranchiseOwner || parts[2] != onhSession
-            || xagmanOnhPhase != XagmanOnhPhase.FoAwaitSale || !onhPartnerSelling
-            || !key.Equals(xagmanOnhEngagedPartner, StringComparison.OrdinalIgnoreCase)
-            || onhCollectionCancellationObserved || onhCollectionPartnerUnavailable
-            || onhRetiredTonys.Contains(xagmanOnhEngagedPartner)
-            || !TryAcceptXagmanOnhPeerVersions(parts[2], parts[5], parts[6], sender, false, out _, returningTony: true)) return true;
-        // Seller cleanup was negotiated before travel. Confirm the old receiver is idle,
-        // then resolve that session without reusing its transient entity IDs for native trade.
-        if (plugin.TaskRunner.IsRunning || OnhTradeOpen || Plugin.Condition[ConditionFlag.TradeOpen]
-            || !plugin.IpcClient.DropboxTryGetBusy(out var busy) || busy) return true;
-        if (!TryGetXagmanOnhVersionSuffix(out var suffix, out _)) return true;
-        var receipt = $"/xa onh {onhSession} {parts[3]}-ack {suffix}";
-        onhPartnerSelling = false;
-        ReleaseXagmanOnhOwnerPartner(parts[3] == "unavailable");
-        if (onhCollectionHeld) return true;
-        onhSaleAckRecipient = key;
-        onhSaleAckLocalCharacter = xagmanActiveCharacter;
-        onhSaleAckNoticeText = text;
-        onhSaleAckText = receipt;
-        onhSaleAckPartnerEntityId = actor.EntityId;
-        onhSaleAckLocalEntityId = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
-        onhSaleAckUntil = DateTime.UtcNow.AddSeconds(35);
-        SendXagmanOnhSaleResolutionTell(key, receipt);
-        return true;
-    }
-
-    private void AnnounceXagmanOnhSaleReturn(bool unavailable = false)
-    {
-        if (!TryGetXagmanOnhVersionSuffix(out var suffix, out var failure))
-        { RejectXagmanOnhTradeVersions(failure); return; }
-        if (OnhTradeOpen || Plugin.Condition[ConditionFlag.TradeOpen]
-            || !plugin.IpcClient.DropboxTryGetBusy(out var busy) || busy
-            || !TrySetXagmanDropboxAutoAccept(false))
-        { HoldXagmanOnhCollection("Sale return could not confirm the old trade is closed and idle."); return; }
-        onhSaleReturnRecipient = xagmanOnhEngagedPartner;
-        onhSaleReturnLocalCharacter = xagmanActiveCharacter;
-        onhSaleReturnText = $"/xa onh {onhSession} {(unavailable ? "unavailable" : "returned")} {suffix}";
-        onhSaleReturnUnavailable = unavailable;
-        onhSaleReturnAcknowledged = false;
-        onhSaleReturnUntil = DateTime.UtcNow.AddSeconds(30);
-        SetXagmanOnhPhase(XagmanOnhPhase.TonyAwaitSaleResolution);
-        xagmanStatus = XagmanStatus.Paused;
-        xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage,
-            global::XASlave.Localization.UiMessage.Authored("Waiting for ONH sale-return confirmation."));
-    }
-
-    private void UpdateXagmanOnhSaleReturnNotice()
-    {
-        if (onhSaleReturnText.Length == 0 || onhSaleReturnAcknowledged) return;
-        if (DateTime.UtcNow >= onhSaleReturnUntil || xagmanActiveCharacter != onhSaleReturnLocalCharacter)
-        {
-            onhSaleReturnText = string.Empty;
-            HoldXagmanOnhCollection("The owner did not confirm the sale-return result; the old exchange remains unresolved.");
-            return;
-        }
-        if (onhTellOutbox.Count != 0 || (DateTime.UtcNow - onhLastTellSent).TotalSeconds < 12) return;
-        SendXagmanOnhSaleResolutionTell(onhSaleReturnRecipient, onhSaleReturnText);
-    }
-
-    private void SendXagmanOnhSaleResolutionTell(string recipient, string text)
-    {
-        if (onhCollectionHeld || onhIncomingRefusalPending || !TryRequireXagmanOnhProviderIdentity(out _)
-            || !CanSendOnhTell) return;
-        var actor = FindXagmanOnhPlayer(recipient);
-        if (actor == null || text.Length == 0) return;
-        TrySendPacedOnhTell(GetXagmanOnhActorKey(actor), text);
-    }
-
-    private void ResetXagmanOnhSaleResolution()
-    {
-        onhSaleReturnText = onhSaleReturnRecipient = onhSaleReturnLocalCharacter = string.Empty;
-        onhSaleAckRecipient = onhSaleAckLocalCharacter = onhSaleAckNoticeText = onhSaleAckText = string.Empty;
-        onhSaleReturnUnavailable = onhSaleReturnAcknowledged = false;
-        onhSaleAckPartnerEntityId = onhSaleAckLocalEntityId = 0;
-        onhSaleReturnUntil = onhSaleAckUntil = DateTime.MinValue;
     }
 }

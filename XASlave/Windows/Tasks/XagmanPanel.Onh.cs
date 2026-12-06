@@ -9,18 +9,7 @@ using XASlave.Data;
 
 namespace XASlave.Windows;
 
-// Xagman "Outside Network Helper" (ONH) support.
-//
-// Normal Xagman coordinates Tony and Franchise Owner clients over a local TCP peer hub
-// (XagmanPeerService). ONH mode is for two DIFFERENT players on DIFFERENT machines with no
-// shared peer network: owners request collection through versioned in-game tells.
-// Tony reserves the requester, receives collection, then supplies its tell request.
-//
-// This file holds the additive UI + clipboard character-list plumbing. The runtime handshake
-// state machine (request/reservation + completion signals, proximity movement, gil/inventory
-// monitoring, Tony rotation on full inventory) lives in XagmanPanel.OnhRuntime.cs and reuses the
-// existing Dropbox/inventory/movement/relog/travel helpers - the networked trading path is
-// not modified.
+// Clipboard approval lists and delivery forecasts for Outside Network Helper.
 public partial class SlaveWindow
 {
     private string xagmanOnhFriendAddBuffer = string.Empty;
@@ -28,10 +17,17 @@ public partial class SlaveWindow
     // Serializable clipboard payload for sharing a selected-character roster between partners.
     // Role is the EXPORTER's role: a Tony exports Tony characters (imported into the partner FO's
     // "Tony List"); a Franchise Owner exports FO characters (imported into the partner Tony's "FO List").
+    private sealed class OnhReceiverSlots
+    {
+        public string Character { get; set; } = string.Empty;
+        public int Slots { get; set; } = -1;
+        public DateTime ObservedUtc { get; set; }
+    }
+
     private sealed class XagmanOnhCharacterListPackage
     {
-        public int SchemaVersion { get; set; } = 2;
-        public List<XagmanOnhTonyBalance> Tonys { get; set; } = new();
+        public int SchemaVersion { get; set; } = 3;
+        public List<OnhReceiverSlots> Tonys { get; set; } = new();
         public List<XagmanOnhOwnerPlan> Owners { get; set; } = new();
         public string Kind { get; set; } = "xagman-onh-characters";
         public string Role { get; set; } = string.Empty;
@@ -93,7 +89,7 @@ public partial class SlaveWindow
         if (ImGui.IsItemHovered())
         {
             ImGui.SetTooltip(
-                global::XASlave.Localization.UiLocale.Get("SB6EA6D7BD0D682F4"));
+                global::XASlave.Localization.UiLocale.Get("S883B7F51ABE61056"));
         }
         if (cfg.XagmanOutsideNetworkHelper)
             ImGui.TextDisabled(global::XASlave.Localization.UiLocale.Get("S7F139DDB3CDD36B3"));
@@ -122,7 +118,8 @@ public partial class SlaveWindow
             Role = cfg.XagmanRole.ToString(),
             ExportedAtUtc = DateTime.UtcNow,
             Characters = names,
-            Tonys = cfg.XagmanRole == XagmanRole.Tony ? BuildOnhTonyBalances(names) : new(),
+            Tonys = cfg.XagmanRole == XagmanRole.Tony ? BuildOnhTonyBalances(names).Select(t => new OnhReceiverSlots
+                { Character = t.Character, Slots = t.Slots, ObservedUtc = t.ObservedUtc }).ToList() : new(),
             Owners = cfg.XagmanRole == XagmanRole.FranchiseOwner ? BuildOnhOwnerPlans(names) : new(),
         };
         if (cfg.XagmanRole == XagmanRole.FranchiseOwner)
@@ -130,6 +127,7 @@ public partial class SlaveWindow
             cfg.XagmanOnhExportedOwnerPlans = package.Owners;
             cfg.Save();
         }
+        onhCapacityDirty = true;
         var json = JsonSerializer.Serialize(package, xagmanItemListJsonOptions);
         ImGui.SetClipboardText(json);
         if (cfg.XagmanRole == XagmanRole.Tony)
@@ -171,16 +169,11 @@ public partial class SlaveWindow
                     message = global::XASlave.Localization.UiMessage.Format("SAD171453EDD14538", exporterRole, cfg.XagmanRole, expected);
                     return false;
                 }
-                if (package.SchemaVersion == 2 && exporterRole == nameof(XagmanRole.Tony) && package.Kind == "xagman-onh-characters")
+                if (package.SchemaVersion is (2 or 3) && exporterRole == nameof(XagmanRole.Tony) && package.Kind == "xagman-onh-characters")
                     balances = (package.Tonys ?? new()).Where(t => t != null && IsXagmanOnhFullKey(t.Character)
-                        && t.Slots is >= 0 and <= 140 && t.Gil is >= 0 and <= XagmanWalletLimit
-                        && (!t.AllBagItemsMeasured || t.PartialStackRoom != null)
-                        && (t.PartialStackRoom == null || t.PartialStackRoom.All(r => r.Key is > 0 and < 2_000_000
-                            && r.Key % 1_000_000 > 19 && r.Value >= 0))
-                        && t.Pay >= 0 && t.Pay <= t.Gil
-                        && (t.MinimumGil == null || (t.MinimumGil >= 0 && t.Pay == Math.Max(0, t.Gil - t.MinimumGil.Value)))
-                        && t.ObservedUtc > DateTime.MinValue).ToList();
-                if (package.SchemaVersion == 2 && exporterRole == nameof(XagmanRole.FranchiseOwner)
+                        && t.Slots is >= -1 and <= 140)
+                        .Select(t => new XagmanOnhTonyBalance { Character = t.Character, Slots = t.Slots, ObservedUtc = t.ObservedUtc }).ToList();
+                if (package.SchemaVersion is (2 or 3) && exporterRole == nameof(XagmanRole.FranchiseOwner)
                     && package.Kind == "xagman-onh-characters")
                     plans = (package.Owners ?? new()).Where(IsValidOnhOwnerPlan).ToList();
             }
@@ -211,13 +204,13 @@ public partial class SlaveWindow
         {
             cfg.XagmanOnhOwnerPlans = plans.Where(p => names.Contains(p.Character, StringComparer.OrdinalIgnoreCase))
                 .DistinctBy(p => p.Character, StringComparer.OrdinalIgnoreCase).ToList();
-            RefreshOnhSupplyForecast();
+            onhCapacityDirty = true;
         }
         else
         {
             cfg.XagmanOnhTonyBalances = balances.Where(t => names.Contains(t.Character, StringComparer.OrdinalIgnoreCase))
                 .DistinctBy(t => t.Character, StringComparer.OrdinalIgnoreCase).ToList();
-            RefreshOnhOwnerGilForecast();
+            onhCapacityDirty = true;
         }
         cfg.Save();
 
@@ -229,7 +222,7 @@ public partial class SlaveWindow
     {
         var (list, label) = GetXagmanOnhFriendContext(cfg);
         ImGui.TextColored(new Vector4(0.4f, 0.8f, 1.0f, 1.0f), label);
-        ImGui.TextDisabled(((cfg.XagmanRole == XagmanRole.Tony ? global::XASlave.Localization.UiMessage.Key("S34B17FE52223FF18") : global::XASlave.Localization.UiMessage.Key("S1F805080DAB492FD"))).Display);
+        ImGui.TextWrapped(global::XASlave.Localization.UiLocale.Get("S883B7F51ABE61056"));
 
         if (global::XASlave.Localization.UiNative.Button((global::XASlave.Localization.UiLocale.Native("SE50BF6DD11D7F47E") + "##xagmanOnhFriendImport")))
         {
@@ -244,7 +237,8 @@ public partial class SlaveWindow
         {
             list.Clear();
             if (cfg.XagmanRole == XagmanRole.Tony) cfg.XagmanOnhOwnerPlans.Clear();
-            else { cfg.XagmanOnhTonyBalances.Clear(); onhOwnerGilForecast.Clear(); }
+            else cfg.XagmanOnhTonyBalances.Clear();
+            onhCapacityDirty = true;
             cfg.Save();
         }
         ImGui.SameLine();
@@ -287,7 +281,7 @@ public partial class SlaveWindow
                         if (cfg.XagmanRole == XagmanRole.Tony) cfg.XagmanOnhOwnerPlans.RemoveAll(p => p.Character.Equals(list[i], StringComparison.OrdinalIgnoreCase));
                         else cfg.XagmanOnhTonyBalances.RemoveAll(t => t.Character.Equals(list[i], StringComparison.OrdinalIgnoreCase));
                         list.RemoveAt(i);
-                        if (cfg.XagmanRole == XagmanRole.FranchiseOwner) RefreshOnhOwnerGilForecast();
+                        onhCapacityDirty = true;
                         cfg.Save();
                         break;
                     }
@@ -305,7 +299,7 @@ public partial class SlaveWindow
         DrawOnhLocalQueue(cfg);
         var (roster, label) = GetXagmanOnhFriendContext(cfg);
         var list = roster.Where(name => xagmanRunning
-            ? !xagmanOnhCompletedPartners.Contains(name) && (!onhRetiredTonys.Contains(name) || CanUseRetiredOnhSupplier(name))
+            ? !xagmanOnhCompletedPartners.Contains(name) && !onhRetiredTonys.Contains(name)
             : cfg.XagmanRole != onhLastRole || !onhFinishedPartners.Contains(name)).ToList();
         ImGui.TextDisabled(global::XASlave.Localization.UiLocale.FormatKey("SAD1C68924E3212A6", label));
         if (list.Count == 0)
@@ -336,15 +330,11 @@ public partial class SlaveWindow
                 var position = onhWaitingOwners.FindIndex(x => x.Equals(name, StringComparison.OrdinalIgnoreCase));
                 var status = onhFailedOwners.Contains(name) || (!xagmanRunning && cfg.XagmanRole == onhLastRole && onhShortPartners.Contains(name)) ? global::XASlave.Localization.UiLocale.Get("S91A7AE692DB73732")
                     : name.Equals(xagmanOnhEngagedPartner, StringComparison.OrdinalIgnoreCase) ? global::XASlave.Localization.UiLocale.Get("S92340695899BD2D8")
-                    : onhPendingNeeds.ContainsKey(name) ? global::XASlave.Localization.UiLocale.Get("SA4D50FB854036548")
                     : position >= 0 ? global::XASlave.Localization.UiLocale.FormatKey("SBBF393609432CA35", position + 1)
                     : global::XASlave.Localization.UiLocale.Get("S331551B0DE4157C9");
-                ImGui.TextDisabled(onhPartnerSelling && name.Equals(xagmanOnhEngagedPartner, StringComparison.OrdinalIgnoreCase)
-                    ? GetXagmanOnhPhaseMessage(XagmanOnhPhase.FoAwaitSale).Display : status);
-                DrawOnhRemaining(name);
+                ImGui.TextDisabled(status);
             }
 
         }
-        ImGui.TextDisabled(global::XASlave.Localization.UiLocale.Get("S5B08ACEA1AB7D3AD"));
     }
 }

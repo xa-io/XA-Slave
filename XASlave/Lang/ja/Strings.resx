@@ -30535,4 +30535,23 @@ xafuncのDoNavFlySequenceXAのロジック（Player.CanFly確認）と同じで�
   <data name="SCC4E44202F40F01F" xml:space="preserve">
     <value>第1回パッチ募金に参加した方に贈られます。</value>
   </data>
+  <data name="S883B7F51ABE61056" xml:space="preserve">
+    <value>Franchise Owner は近くにいる承認済みの Tony にアイテムを渡します。Tony は承認済みのオーナーからの受け渡しを受け付けます。どちらもチャットを送信せず、距離と取引状況で判断します。</value>
+    <comment>Source: XASlave/Windows/Tasks/XagmanPanel.Onh.cs</comment>
+  </data>
+  <data name="S048A411715D05966" xml:space="preserve">
+    <value>ONH では個別のアイテムを渡すルールのみ使用できます。</value>
+  </data>
+  <data name="S7F5F2C6B98E1D9EB" xml:space="preserve">
+    <value>バッグの空きが推定 {0} 枠不足しています。Tony を追加で選択し、更新したリストを交換してください。</value>
+  </data>
+  <data name="S04861A334169540D" xml:space="preserve">
+    <value>{0} 人分の枠数データがありません。合計には計測済みのキャラクターのみ含まれます。</value>
+  </data>
+  <data name="S4ACCDB057C31F6F5" xml:space="preserve">
+    <value>Tony の空き枠</value>
+  </data>
+  <data name="SA5154634FACCCE96" xml:space="preserve">
+    <value>FO の納品枠（推定）</value>
+  </data>
 </root>
