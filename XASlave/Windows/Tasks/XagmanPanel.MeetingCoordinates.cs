@@ -184,7 +184,7 @@ public partial class SlaveWindow
         PublishXagmanPresence();
     }
 
-    private void AddXagmanCustomMeetingStep(List<TaskStep> steps, string character, Func<bool>? skip = null)
+    private void AddXagmanCustomMeetingStep(List<TaskStep> steps, string character, Func<bool>? skip = null, System.Action? onArrival = null)
     {
         steps.Add(new TaskStep
         {
@@ -199,6 +199,7 @@ public partial class SlaveWindow
             {
                 var result = PollXagmanCustomMeetingMovement(character, true, out var error);
                 if (result == CustomMeetingMoveResult.Failed) FailXagmanCustomMeetingMovement(global::XASlave.Localization.UiMessage.Capture(error, error.Original));
+                if (result == CustomMeetingMoveResult.Complete) onArrival?.Invoke();
                 return result != CustomMeetingMoveResult.Pending;
             },
             TimeoutSec = 300,

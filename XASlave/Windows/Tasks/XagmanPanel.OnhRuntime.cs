@@ -51,6 +51,8 @@ public partial class SlaveWindow
     private readonly List<string> xagmanOnhPartnerRoster = new();
     private bool xagmanOnhSubTaskFailed;
     private bool xagmanOnhSubTaskCompleted;
+    private bool onhStartupPending;
+    private bool onhReceiverEnabledLogged;
 
     // The partner this character is currently engaged with (FO -> its Tony, or Tony -> its FO).
     private string xagmanOnhEngagedPartner = string.Empty;
@@ -269,6 +271,7 @@ public partial class SlaveWindow
         onhFinishedPartners.UnionWith(onhRetiredTonys);
         onhShortPartners.UnionWith(onhFailedOwners);
         plugin.AutoRefuseTrade.SetOnhTradeAdmission(null);
+        onhStartupPending = false;
         ResetXagmanOnhProtocol();
         xagmanOnhPhase = XagmanOnhPhase.Idle;
         xagmanOnhRunList.Clear();
@@ -301,24 +304,24 @@ public partial class SlaveWindow
         if (onhCollectionHeld) return;
         if (!UpdateXagmanOnhIncomingRefusal()) return;
         if (!TryRequireXagmanOnhProviderIdentity(out _)) return;
-        if (xagmanActiveRole == XagmanRole.Tony && xagmanOnhPhase == XagmanOnhPhase.AwaitStartup
-            && IsXagmanCurrentLocalCharacter(xagmanActiveCharacter)
-            && IsXagmanAtMeetDestination(GetXagmanActiveMeetWorld(), GetXagmanActiveMeetAetheryte()))
-            ScanOnhPartners();
+        if (xagmanOnhPhase is XagmanOnhPhase.TonySearch or XagmanOnhPhase.TonyReceiving)
+        {
+            if (!EnsureOnhTonyReceiverEnabled()) return;
+        }
         UpdateOnhTradeActivity();
-        if (plugin.TaskRunner.IsRunning)
+        if (plugin.TaskRunner.IsRunning) return;
+        if (onhStartupPending)
+        {
+            if (!TryConsumeXagmanOnhSubTaskCompletion()) return;
+            onhStartupPending = false;
+            DriveXagmanOnhAfterStartup();
             return;
+        }
         switch (xagmanOnhPhase)
         {
             case XagmanOnhPhase.StartCharacter:
                 DriveXagmanOnhStartCharacter();
                 break;
-            case XagmanOnhPhase.AwaitStartup:
-                if (!TryConsumeXagmanOnhSubTaskCompletion())
-                    return;
-                DriveXagmanOnhAfterStartup();
-                break;
-
             case XagmanOnhPhase.FoFindTony:
                 DriveXagmanOnhFoFindTony();
                 break;
@@ -406,6 +409,8 @@ public partial class SlaveWindow
             return;
         }
 
+        onhStartupPending = true;
+        onhReceiverEnabledLogged = false;
         SetXagmanOnhPhase(XagmanOnhPhase.AwaitStartup);
     }
 
@@ -439,7 +444,8 @@ public partial class SlaveWindow
                 xagmanOnhSubTaskFailed = true;
                 runner.AddLog($"Xagman ONH: failed to relog to {charKey}.");
             },
-            ShouldSkipStartup);
+            ShouldSkipStartup,
+            onSafeWaitComplete: isTony && !xagmanCustomMeetingEnabled ? ArmOnhTonyReceiver : null);
 
         AddXagmanTeleportSteps(
             steps,
@@ -470,9 +476,11 @@ public partial class SlaveWindow
             travelSourceCharacterProvider: () => charKey,
             travelDestinationWorldProvider: GetXagmanActiveMeetWorld);
 
-        AddXagmanCustomMeetingStep(steps, charKey, ShouldSkipStartup);
+        AddXagmanCustomMeetingStep(steps, charKey, ShouldSkipStartup,
+            onArrival: isTony && xagmanCustomMeetingEnabled ? ArmOnhTonyReceiver : null);
+        if (isTony) return steps;
 
-        // Prepare Dropbox before enabling delivery or receipt.
+        // Prepare Dropbox before FO delivery.
         {
             steps.Add(new TaskStep
             {
@@ -504,6 +512,33 @@ public partial class SlaveWindow
         return steps;
     }
 
+    private void ArmOnhTonyReceiver()
+    {
+        if (xagmanOnhPhase != XagmanOnhPhase.AwaitStartup || xagmanOnhSubTaskFailed || onhCollectionHeld) return;
+        OpenXagmanDropboxWindow();
+        OpenXagmanDropboxTradeTab();
+        if (!TryClearXagmanDropbox(out var failure))
+        {
+            HoldXagmanOnhCollection(failure);
+            return;
+        }
+        SetXagmanOnhPhase(XagmanOnhPhase.TonySearch);
+        if (!onhIncomingRefusalPending) EnsureOnhTonyReceiverEnabled();
+    }
+
+    private bool EnsureOnhTonyReceiverEnabled()
+    {
+        if (xagmanDropboxAutoAcceptState != true &&
+            !TryRequireXagmanReceiverAutoAccept(global::XASlave.Localization.UiMessage.Key("S67F517169AD87F95"))) return false;
+        if (xagmanDropboxAutoAcceptState != true) return false;
+        if (!onhReceiverEnabledLogged)
+        {
+            plugin.TaskRunner.AddLog($"Xagman ONH: Dropbox auto-accept enabled for {xagmanActiveCharacter}.");
+            onhReceiverEnabledLogged = true;
+        }
+        return true;
+    }
+
     private void DriveXagmanOnhAfterStartup()
     {
         if (xagmanOnhSubTaskFailed)
@@ -522,16 +557,9 @@ public partial class SlaveWindow
 
         if (xagmanActiveRole == XagmanRole.Tony)
         {
-            // Arm passive receipt only after reaching the meeting point.
-            if (!TrySetXagmanDropboxAutoAccept(false))
-            {
-                FailXagmanOnhRun(global::XASlave.Localization.UiMessage.Format("SC96E9981A964BE11", xagmanActiveCharacter));
-                return;
-            }
-            xagmanStatus = XagmanStatus.AtMeetSpot;
-            xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage,
-                global::XASlave.Localization.UiMessage.Format("S16EC8507B5298E96", xagmanActiveCharacter, GetXagmanActiveMeetWorld(), GetXagmanActiveMeetAetheryte()));
-            SetXagmanOnhPhase(XagmanOnhPhase.TonySearch);
+            // An approved owner may already be trading while the startup runner finishes.
+            if (xagmanOnhPhase == XagmanOnhPhase.AwaitStartup)
+                HoldXagmanOnhCollection("Tony finished startup before reaching the receiver readiness step.");
             return;
         }
 

@@ -96,16 +96,19 @@ public partial class SlaveWindow
             || onhCollectionHeld
             || onhIncomingRefusalPending || onhReceiverCancelled || onhCollectionCancellationObserved) return false;
         if (xagmanOnhPhase == XagmanOnhPhase.TonySearch)
-            return FindOnhDeliverer(entityId) != null;
+            return xagmanDropboxAutoAcceptState == true && !xagmanOnhSubTaskFailed
+                && IsXagmanAtMeetDestination(GetXagmanActiveMeetWorld(), GetXagmanActiveMeetAetheryte())
+                && FindOnhDeliverer(entityId) != null;
         return xagmanOnhPhase is (XagmanOnhPhase.TonyReceiving or XagmanOnhPhase.FoGiving)
             && entityId == onhPairPartnerEntityId && FindXagmanOnhPlayer(xagmanOnhEngagedPartner)?.EntityId == entityId;
     }
 
     private string? FindOnhDeliverer(uint entityId)
     {
-        foreach (var (key, sighting) in onhSightings)
-            if (sighting.EntityId == entityId && (DateTime.UtcNow - sighting.FirstSeen).TotalSeconds >= 5
-                && FindXagmanOnhPlayer(key) is { } actor && actor.EntityId == entityId && IsOnhInTradeRange(actor))
+        // FO owns the five-second approach delay. The receiver checks the live roster immediately.
+        foreach (var key in GetXagmanOnhPartnerRoster())
+            if (IsXagmanOnhPartnerInActiveRegion(key) && FindXagmanOnhPlayer(key) is { } actor
+                && actor.EntityId == entityId && IsOnhInTradeRange(actor))
                 return key;
         return null;
     }
@@ -212,8 +215,6 @@ public partial class SlaveWindow
             global::XASlave.Localization.UiMessage.Format("S16EC8507B5298E96", xagmanActiveCharacter, GetXagmanActiveMeetWorld(), GetXagmanActiveMeetAetheryte()));
         onhWaitingOwners.Clear();
         onhWaitingOwners.AddRange(onhSightings.Keys.Where(key => !xagmanOnhCompletedPartners.Contains(key)));
-        if (xagmanDropboxAutoAcceptState != true)
-            TryRequireXagmanReceiverAutoAccept(global::XASlave.Localization.UiMessage.Authored("ONH receiver ready"));
     }
 
     private void DriveXagmanOnhTonyReceiving()

@@ -23,6 +23,14 @@ public sealed class UpdatesWindow : Window
     {
         new VersionEntry
         {
+            Header = "v0.0.0.76 - 2026-12-06",
+            Lines =
+            [
+                "- Fixed ONH trading when a new Tony arrives. Dropbox auto-accept turns on after the third login safety check, or once Tony stops at the configured meeting coordinates.",
+            ],
+        },
+        new VersionEntry
+        {
             Header = "v0.0.0.75 - 2026-12-06",
             Lines =
             [

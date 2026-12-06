@@ -9244,7 +9244,7 @@ public partial class SlaveWindow
         return true;
     }
 
-    private void AddXagmanRelogSteps(List<TaskStep> steps, string charName, TaskRunner runner, SysAction onEnter, SysAction onReady, SysAction onTimeout, Func<bool>? externalSkip = null, bool recoverOwnerLogout = false, Action<string>? onDestinationSkip = null)
+    private void AddXagmanRelogSteps(List<TaskStep> steps, string charName, TaskRunner runner, SysAction onEnter, SysAction onReady, SysAction onTimeout, Func<bool>? externalSkip = null, bool recoverOwnerLogout = false, Action<string>? onDestinationSkip = null, SysAction? onSafeWaitComplete = null)
     {
         // Outer relog retries for this selected character must not replenish the
         // automatic connection-reset count or its monotonic recovery deadline.
@@ -9372,6 +9372,7 @@ public partial class SlaveWindow
             xagmanExpectedLogout = false;
             xagmanOwnerRelogLogoutFailure = null;
             runner.AddLog($"Xagman: relog confirmed for {charName} on {loginWorld}; three safe passes completed before meetup teleport.");
+            onSafeWaitComplete?.Invoke();
             return true;
         }
         steps.Add(new TaskStep
