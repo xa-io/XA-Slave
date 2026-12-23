@@ -461,6 +461,46 @@ public partial class SlaveWindow
             .ToList();
     }
 
+    // Cover deferred roster traversal plus the separate 60s safety and 90s menu waits.
+    private const int XagmanRegionalTransitionTimeoutSeconds = 300;
+    private readonly Dictionary<string, DateTime> xagmanRegionalTransitionStarts = new(StringComparer.OrdinalIgnoreCase);
+
+    private static string DescribeXagmanRouteOwner(XagmanPeerPresence peer)
+        => $"{GetXagmanPeerDisplayName(peer)} [pid={peer.ProcessId}, id={peer.InstanceId}, status={peer.Status}, transition={peer.SupplyTransitionRegion}, remaining={peer.SupplyRemainingRegions}]";
+
+    private bool HoldXagmanRegionalTransitions()
+    {
+        if (!IsXagmanSupplyCycleActive() || string.IsNullOrWhiteSpace(xagmanSupplyPassId)
+            || string.IsNullOrWhiteSpace(xagmanSweepRegion)) return false;
+        var now = DateTime.UtcNow;
+        var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var peer in plugin.XagmanPeers.Peers)
+        {
+            if (peer.Role != XagmanRole.FranchiseOwner || !peer.XagmanEnabled || peer.PhaseComplete
+                || peer.Status == XagmanStatus.Error || !IsXagmanPeerFresh(peer) || !IsXagmanPeerInCurrentRunPhase(peer)
+                || !IsXagmanSweepOwnerInCoordinatorScope(peer) || peer.SupplyCoordinatorInstanceId != plugin.InstanceId
+                || peer.SupplyCycleRevision != XagmanSupplyCycleRevision || peer.SupplyPassId != xagmanSupplyPassId
+                || peer.SupplyPassComplete || !xagmanSweepRegion.Equals(peer.SupplyTransitionRegion, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            active.Add(peer.InstanceId);
+            if (xagmanRegionalTransitionStarts.TryAdd(peer.InstanceId, now))
+                plugin.TaskRunner.AddLog($"Xagman: waiting for regional handoff from {DescribeXagmanRouteOwner(peer)}.");
+            if ((now - xagmanRegionalTransitionStarts[peer.InstanceId]).TotalSeconds >= XagmanRegionalTransitionTimeoutSeconds)
+            {
+                FailXagmanSupplyCycle(global::XASlave.Localization.UiMessage.Format("SA0AC4A61657F19BE",
+                    $"{GetXagmanPeerDisplayName(peer)} ({peer.ProcessId}, {peer.InstanceId})"));
+                return true;
+            }
+        }
+        foreach (var id in xagmanRegionalTransitionStarts.Keys.Where(id => !active.Contains(id)).ToArray())
+            xagmanRegionalTransitionStarts.Remove(id);
+        if (active.Count == 0) return false;
+        xagmanSweepServerDrainedSinceUtc = DateTime.MinValue;
+        xagmanSupplyBarrierSinceUtc = xagmanSupplyRecallSinceUtc = DateTime.MinValue;
+        return true;
+    }
+
     private List<XagmanPeerPresence> GetXagmanInvalidPendingServerPeers()
     {
         var configured = new HashSet<string>(
@@ -498,7 +538,7 @@ public partial class SlaveWindow
                 var pending = GetXagmanPeerPendingDataCenters(peer)
                     .Select(dc => string.IsNullOrWhiteSpace(dc) ? "<blank>" : dc)
                     .ToList();
-                return $"{peer.InstanceId}:regional-revision={peer.RegionalRouteRevision}:{(pending.Count == 0 ? "<blank>" : string.Join("/", pending))}";
+                return $"{DescribeXagmanRouteOwner(peer)}:regional-revision={peer.RegionalRouteRevision}:{(pending.Count == 0 ? "<blank>" : string.Join("/", pending))}";
             }));
     }
 
@@ -752,6 +792,9 @@ public partial class SlaveWindow
             xagmanInvalidPendingServerPeerSinceUtc = DateTime.MinValue;
         }
 
+        if (HoldXagmanRegionalTransitions())
+            return xagmanStatus == XagmanStatus.Error ? XagmanSweepStep.Error : XagmanSweepStep.WaitingForOwners;
+
         if (IsXagmanServerSupplySweep() && TryAdvanceXagmanSupplyCycle())
             return XagmanSweepStep.Blocked;
 
@@ -893,6 +936,8 @@ public partial class SlaveWindow
         }
 
         xagmanInvalidPendingServerPeerSinceUtc = DateTime.MinValue;
+
+        if (HoldXagmanRegionalTransitions()) return true;
 
         // The current region is done; any remaining Tonys in it are no longer needed.
         var redundantTonys = xagmanTonyRunList

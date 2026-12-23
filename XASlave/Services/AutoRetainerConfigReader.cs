@@ -48,6 +48,7 @@ public sealed class AutoRetainerConfigReader
         long FCID
     )
     {
+        public int[] JobLevels { get; init; } = [];
         public List<string> SubmarineBuilds { get; init; } = new();
     }
 
@@ -276,7 +277,10 @@ public sealed class AutoRetainerConfigReader
             FcName: fcName,
             FcPoints: fcPoints,
             FCID: fcid
-        ) { SubmarineBuilds = SubmarineBuildSupply.ReadBuilds(entry) };
+        ) { SubmarineBuilds = SubmarineBuildSupply.ReadBuilds(entry),
+            JobLevels = levelArr.ValueKind == JsonValueKind.Array
+                ? levelArr.EnumerateArray().Select(value => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var level) ? level : -1).ToArray() : []
+        };
     }
 
     /// <summary>

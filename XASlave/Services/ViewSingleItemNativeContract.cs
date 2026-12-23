@@ -12,11 +12,19 @@ internal sealed class ViewSingleItemNativeContract
     internal const string NovemberStableSdk = "28488F18AD05FDCD12373A83756EAB275C291B09C6AF061EF7F846AA06A36E29";
     internal const string November25StableSdk = "2AAF96E82FB0E68F51CEDDB6A8EFC09C5F0F69B68E3CE647DE1B95ACBDFDE6D4";
 
-    private ViewSingleItemNativeContract(string gameBuild) => GameBuild = gameBuild;
+    internal const string Sdk15043 = "0DDD4E29488696E86E7E808E15EAF73D09F5E22A024636F04FCED18C9F9FC77F";
+
+    private ViewSingleItemNativeContract(string gameBuild, bool uses15043 = false)
+    {
+        GameBuild = gameBuild;
+        Uses15043 = uses15043;
+    }
+
+    internal bool Uses15043 { get; }
     internal string GameBuild { get; }
     internal string CaptureLayout => GameBuild switch
     {
-        November25GameBuild => ViewSingleItemCapture.November25Layout,
+        November25GameBuild => Uses15043 ? ViewSingleItemCapture.Layout15043 : ViewSingleItemCapture.November25Layout,
         NovemberGameBuild => ViewSingleItemCapture.NovemberLayout,
         _ => ViewSingleItemCapture.SupportedLayout,
     };
@@ -30,6 +38,8 @@ internal sealed class ViewSingleItemNativeContract
             return new(gameBuild);
         if (gameBuild == NovemberGameBuild && sdk is (NovemberSdk or NovemberStableSdk))
             return new(gameBuild);
+        if (gameBuild == November25GameBuild && sdk == Sdk15043)
+            return new(gameBuild, true);
         if (gameBuild == November25GameBuild && sdk == November25StableSdk)
             return new(gameBuild);
         throw UiMessage.Attach(new InvalidOperationException(UiLocale.Native("SF0B352CBCC662406")), UiMessage.Key("SF0B352CBCC662406"));

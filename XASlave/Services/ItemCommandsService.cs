@@ -30,6 +30,8 @@ public unsafe sealed class ItemCommandsService : IDisposable
         InventoryType.ArmorySoulCrystal,
     };
 
+    internal static ReadOnlySpan<InventoryType> PersonalItemContainers => EquipSourceContainers;
+
     private readonly record struct InventoryLocation(InventoryType Container, ushort Slot);
 
     private readonly IDataManager dataManager;
@@ -110,7 +112,20 @@ public unsafe sealed class ItemCommandsService : IDisposable
         return success;
     }
 
-    private bool TryEquipItemLocalizedCore(out global::XASlave.Localization.UiMessage? replyPresentation, uint itemId, out string message)
+    internal bool TryEquipBlacksmithHammer(uint itemId, out global::XASlave.Localization.UiMessage message)
+    {
+        // Equipping the main hand changes class. Validate the hammer against the destination job.
+        if (itemId is not (2340 or 2342))
+        {
+            message = global::XASlave.Localization.UiMessage.Format("S5DB3411D0E537413", itemId);
+            return false;
+        }
+        var success = TryEquipItemLocalizedCore(out var presentation, itemId, out var detail, XASlave.Data.LazyCrafterProfile.BlacksmithJobId);
+        message = global::XASlave.Localization.UiMessage.Capture(presentation, detail);
+        return success;
+    }
+
+    private bool TryEquipItemLocalizedCore(out global::XASlave.Localization.UiMessage? replyPresentation, uint itemId, out string message, byte? destinationJob = null)
     {
         replyPresentation = null;
         if (!playerState.IsLoaded || !playerState.ClassJob.IsValid)
@@ -145,7 +160,7 @@ public unsafe sealed class ItemCommandsService : IDisposable
             return false;
         }
 
-        if (!CanEquip(itemId))
+        if (!CanEquip(itemId, destinationJob))
         {
             message = global::XASlave.Localization.UiMessage.Store(ref replyPresentation, global::XASlave.Localization.UiMessage.Format("S5DB3411D0E537413", itemId));
             return false;
@@ -196,7 +211,7 @@ public unsafe sealed class ItemCommandsService : IDisposable
         return false;
     }
 
-    private bool CanEquip(uint itemId)
+    private bool CanEquip(uint itemId, byte? destinationJob)
     {
         var playerStateStruct = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState.Instance();
         if (playerStateStruct == null)
@@ -204,12 +219,18 @@ public unsafe sealed class ItemCommandsService : IDisposable
 
         var sex = playerState.Sex == Sex.Female ? (byte)1 : (byte)0;
         var level = (ushort)Math.Max(playerState.EffectiveLevel, playerState.Level);
+        if (destinationJob.HasValue)
+        {
+            var job = dataManager.GetExcelSheet<ClassJob>().GetRow(destinationJob.Value);
+            // A newly unlocked class starts at level one before its first equip.
+            level = (ushort)Math.Max(1, (int)playerState.GetClassJobLevel(job));
+        }
         return InventoryManager.CanEquip(
                    itemId,
                    (byte)playerState.Race.RowId,
                    sex,
                    level,
-                   (byte)playerState.ClassJob.RowId,
+                   destinationJob ?? (byte)playerState.ClassJob.RowId,
                    playerStateStruct->GrandCompany,
                    0,
                    null) == 0;

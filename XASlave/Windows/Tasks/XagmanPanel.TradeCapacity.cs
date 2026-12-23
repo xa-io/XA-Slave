@@ -34,6 +34,10 @@ public partial class SlaveWindow
         internal string ErrorBaseline = string.Empty;
         internal bool SawTrade;
         internal bool InventoryRejected;
+        internal bool RecoveryStopped;
+        internal bool RecoveryReady;
+        internal DateTime QuietSince;
+        internal object? ReceiverProvider;
     }
 
     private XagmanCapacityRequest? xagmanCapacityRequest;
@@ -385,6 +389,7 @@ public partial class SlaveWindow
             && XagmanTradeCapacityProtocol.IsCapacityValid(true, freeSlots);
         var response = new XagmanCapacityResponse(requestId, local, peer, known, known ? freeSlots : 0, DateTime.UtcNow);
         GetXagmanBoundedTradeFailureKind(out response.ErrorBaseline);
+        plugin.DropboxQueue.TryCaptureXagmanProviderIdentity(out response.ReceiverProvider, out _);
         response.SawTrade = AddonHelper.IsAddonVisible("Trade");
         return xagmanCapacityResponse = response;
     }

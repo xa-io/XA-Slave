@@ -17,10 +17,34 @@ public sealed class UpdatesWindow : Window
     private static float UiScale => ImGuiHelpers.GlobalScale;
     private static float UiScaleSafe => ImGuiHelpers.GlobalScale;
 
+    private readonly SlaveWindow slaveWindow;
     private bool firstDraw = true;
 
     private readonly List<VersionEntry> versions = new()
     {
+        new VersionEntry
+        {
+            Header = "v0.0.0.79 - 2026-12-23",
+            DebugLines =
+            [
+                "- Added Debug > Test Pull Repo: Check the Aethertek repository response and manifest, then copy the diagnostic report.",
+                "- Added FC Relations > Lazy Crafter (untested): Hidden unless you enable debug mode with /xa debug. Unlock and level Blacksmith to 25 with automatic shopping, tool changes and crafting.",
+                "- Added eligibility checks: Requires a level 10 battle class, the Armoury System, gil and supplies. Skips characters with any class or job at 25+.",
+                "- Added Lazy Crafter settings: Choose from three location sets. Use Check all or Clear all to manage discards. Only items crafted during the run qualify.",
+                "- Added Required items: Edit starting gil, supplies, vendor quantities and NPC positions. Search stock by name or ID. Both settings windows work with the main window collapsed.",
+                "- Added Lazy Crafter roster: Sort, hide or reorder columns, compare Homeworld, Region, Battle and Craft, and Ctrl+click names to log in.",
+                "- Added roster filters: Colors flag shortages, FC members, readiness and level 25+. Hide FCs covers all levels. Show Non-FC overrides Hide Lv 25+ for nonmembers.",
+                "- Added Xagman import: Export Lazy Crafter selections or shortages. Import as a Franchise Owner to add missing characters and select matches.",
+            ],
+            Lines =
+            [
+                "- Updated Xagman > Show Peers: Track free slots, gil capacity, region, Dropbox activity, pending entries, trade window status, last progress and recovery status.",
+                "- Fixed connected trade stalls: Verified deliveries reset the timer. Both clients confirm readiness before retrying outstanding items. Three retries without progress stop the trade. Stale or uncertain data stops retries. A full Tony can rotate out. Update Tony and all FOs.",
+                "- Fixed Server Matching: Tony waits up to five minutes for regional handoffs. Logs show the character, process ID, current region and remaining regions.",
+                "- Updated Window Renamer: Append @HomeWorld or hide FINAL FANTASY XIV while displaying a character name.",
+                "- Updated Dalamud 15.0.4.3 support: Auto Sort Items, Better Inventory Mover, Auto Restore Furniture, Inspect Outfit Try-on and View Single Item.",
+            ],
+        },
         new VersionEntry
         {
             Header = "v0.0.0.78 - 2026-12-06",
@@ -1194,9 +1218,10 @@ public sealed class UpdatesWindow : Window
         },
     };
 
-    public UpdatesWindow()
+    public UpdatesWindow(SlaveWindow slaveWindow)
         : base(UpdatesWindowTitle, ImGuiWindowFlags.None)
     {
+        this.slaveWindow = slaveWindow;
         UpdateSizeConstraints(UiScaleSafe);
     }
 
@@ -1248,7 +1273,7 @@ public sealed class UpdatesWindow : Window
                     ImGui.Indent(Scale(12f));
                     using (ImRaii.TextWrapPos(ImGui.GetContentRegionAvail().X + ImGui.GetCursorPosX() - Scale(12f)))
                     {
-                        foreach (var line in entry.Lines)
+                        foreach (var line in entry.VisibleLines(slaveWindow.DebugMenuVisible))
                         {
                             if (string.IsNullOrWhiteSpace(line))
                             {
@@ -1319,5 +1344,9 @@ public sealed class UpdatesWindow : Window
     {
         public string Header { get; init; } = string.Empty;
         public List<string> Lines { get; init; } = [];
+        public List<string>? DebugLines { get; init; }
+
+        public IEnumerable<string> VisibleLines(bool debug) =>
+            debug && DebugLines != null ? System.Linq.Enumerable.Concat(DebugLines, Lines) : Lines;
     }
 }

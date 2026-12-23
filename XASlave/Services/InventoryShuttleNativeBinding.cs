@@ -19,6 +19,7 @@ internal sealed unsafe class InventoryShuttleNativeBinding
     private const string NovemberClientStructsSha256 = "2D268F54FB6C75B511C349BA49B00E8D197C09FF64FF380ACABDCAE42A1F7D9B";
     private const string NovemberStableClientStructsSha256 = "28488F18AD05FDCD12373A83756EAB275C291B09C6AF061EF7F846AA06A36E29";
     private const string November25GameSha256 = "7CD1FED8AC63EEF70C9E1B0F112527D05CEAE39A5DAD747FE1112C98A44E9BE6";
+    private const string ClientStructs15043Sha256 = "0DDD4E29488696E86E7E808E15EAF73D09F5E22A024636F04FCED18C9F9FC77F";
     private const string November25ClientStructsSha256 = "2AAF96E82FB0E68F51CEDDB6A8EFC09C5F0F69B68E3CE647DE1B95ACBDFDE6D4";
     private readonly nint table, getter, callee;
     private readonly byte[] getterProof, calleeProof;
@@ -29,13 +30,13 @@ internal sealed unsafe class InventoryShuttleNativeBinding
     internal static bool IsSupportedPair(string gameHash, string clientStructsHash)
         => (gameHash == OctoberGameSha256 && IsOctoberClientStructs(clientStructsHash))
             || (gameHash == NovemberGameSha256 && clientStructsHash is (NovemberClientStructsSha256 or NovemberStableClientStructsSha256))
-            || (gameHash == November25GameSha256 && clientStructsHash == November25ClientStructsSha256);
+            || (gameHash == November25GameSha256 && clientStructsHash is (November25ClientStructsSha256 or ClientStructs15043Sha256));
 
     internal InventoryShuttleNativeBinding()
     {
         NearbyZoneNativeBinding.RequireFramework();
         var clientStructsHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(InventoryItem).Assembly.Location)));
-        if (!IsOctoberClientStructs(clientStructsHash) && clientStructsHash is not (NovemberClientStructsSha256 or NovemberStableClientStructsSha256 or November25ClientStructsSha256))
+        if (!IsOctoberClientStructs(clientStructsHash) && clientStructsHash is not (NovemberClientStructsSha256 or NovemberStableClientStructsSha256 or November25ClientStructsSha256 or ClientStructs15043Sha256))
             throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("SAFD6D93F6029C3FB"), originalMessage => new InvalidOperationException(originalMessage));
         var module = Plugin.SigScanner.Module;
         var bytes = File.ReadAllBytes(module.FileName);

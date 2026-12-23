@@ -134,9 +134,9 @@ public sealed class WindowRenamerService : IDisposable
     /// Renames the game window to the specified title.
     /// If enabled, prepends the process ID and/or appends the current character name.
     /// </summary>
-    public bool Rename(string title, bool useProcessId, bool showCurrentCharacter, string? currentCharacterNameOverride = null)
+    public bool Rename(string title, bool useProcessId, bool showCurrentCharacter, string? currentCharacterNameOverride = null, bool removeGameTitle = false, bool showHomeworld = false)
     {
-        var finalTitle = BuildFinalTitle(title, useProcessId, showCurrentCharacter, currentCharacterNameOverride);
+        var finalTitle = BuildFinalTitle(title, useProcessId, showCurrentCharacter, currentCharacterNameOverride, removeGameTitle, showHomeworld);
 
         if (!TryGetGameWindow(out var hwnd))
         {
@@ -165,9 +165,9 @@ public sealed class WindowRenamerService : IDisposable
         }
     }
 
-    public string BuildPreviewTitle(string title, bool useProcessId, bool showCurrentCharacter, string? currentCharacterNameOverride = null)
+    public string BuildPreviewTitle(string title, bool useProcessId, bool showCurrentCharacter, string? currentCharacterNameOverride = null, bool removeGameTitle = false, bool showHomeworld = false)
     {
-        return BuildFinalTitle(title, useProcessId, showCurrentCharacter, currentCharacterNameOverride);
+        return BuildFinalTitle(title, useProcessId, showCurrentCharacter, currentCharacterNameOverride, removeGameTitle, showHomeworld);
     }
 
     /// <summary>
@@ -287,7 +287,7 @@ public sealed class WindowRenamerService : IDisposable
         var title = string.IsNullOrWhiteSpace(config.WindowRenamerTitle)
             ? NativeGameWindowTitle
             : config.WindowRenamerTitle;
-        Rename(title, config.WindowRenamerUseProcessId, config.WindowRenamerShowCurrentCharacter, currentCharacterNameOverride);
+        Rename(title, config.WindowRenamerUseProcessId, config.WindowRenamerShowCurrentCharacter, currentCharacterNameOverride, config.WindowRenamerRemoveGameTitle, config.WindowRenamerShowHomeworld);
     }
 
     private void RegisterCompatibilityFailure(global::XASlave.Localization.UiMessage status, bool isCompatibilityRetry)
@@ -305,37 +305,34 @@ public sealed class WindowRenamerService : IDisposable
             QueueCompatibilityRefresh(isCompatibilityRetry: true);
     }
 
-    private static string BuildFinalTitle(string title, bool useProcessId, bool showCurrentCharacter, string? currentCharacterNameOverride)
+    private static string BuildFinalTitle(string title, bool useProcessId, bool showCurrentCharacter, string? currentCharacterNameOverride, bool removeGameTitle, bool showHomeworld)
     {
         var parts = new List<string>();
         if (useProcessId)
             parts.Add(Environment.ProcessId.ToString());
 
-        parts.Add(title);
+        var character = showCurrentCharacter ? ResolveCurrentCharacterName(currentCharacterNameOverride, showHomeworld) : string.Empty;
+        if (!removeGameTitle || character.Length == 0 || !string.Equals(title.Trim(), NativeGameWindowTitle, StringComparison.OrdinalIgnoreCase))
+            parts.Add(title);
 
-        if (showCurrentCharacter)
-        {
-            var currentCharacterName = ResolveCurrentCharacterName(currentCharacterNameOverride);
-            if (!string.IsNullOrWhiteSpace(currentCharacterName))
-                parts.Add(currentCharacterName);
-        }
+        if (character.Length > 0)
+            parts.Add(character);
 
         return string.Join(" - ", parts);
     }
 
-    private static string ResolveCurrentCharacterName(string? currentCharacterNameOverride)
+    private static string ResolveCurrentCharacterName(string? currentCharacterNameOverride, bool showHomeworld)
     {
-        if (currentCharacterNameOverride != null)
-            return currentCharacterNameOverride.Trim();
-
         var playerState = Plugin.PlayerState;
-        if (!playerState.IsLoaded)
+        var name = currentCharacterNameOverride ?? (playerState.IsLoaded ? playerState.CharacterName.ToString() : string.Empty);
+        if (string.IsNullOrWhiteSpace(name))
             return string.Empty;
 
-        var currentCharacterName = playerState.CharacterName.ToString();
-        return string.IsNullOrWhiteSpace(currentCharacterName)
-            ? string.Empty
-            : currentCharacterName;
+        if (!showHomeworld)
+            return name.Trim();
+
+        var homeWorld = playerState.HomeWorld.ValueNullable?.Name.ToString();
+        return string.IsNullOrWhiteSpace(homeWorld) ? name.Trim() : $"{name.Trim()}@{homeWorld}";
     }
 
     private bool TryIsXIVWindowResizerLoaded(out bool loaded)

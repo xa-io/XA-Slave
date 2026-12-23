@@ -107,6 +107,30 @@ public partial class SlaveWindow
 
         ImGui.Spacing();
 
+        var showHomeworld = plugin.Configuration.WindowRenamerShowHomeworld;
+        ImGui.BeginDisabled(!showCurrentCharacter);
+        if (global::XASlave.Localization.UiNative.Checkbox(global::XASlave.Localization.UiLocale.Native("S4FACD28ABC401C1F"), ref showHomeworld))
+        {
+            plugin.Configuration.WindowRenamerShowHomeworld = showHomeworld;
+            plugin.Configuration.Save();
+            if (enabled)
+                plugin.WindowRenamer.ApplyFromConfig(plugin.Configuration);
+        }
+        ImGui.EndDisabled();
+
+        ImGui.Spacing();
+
+        var removeGameTitle = plugin.Configuration.WindowRenamerRemoveGameTitle;
+        if (global::XASlave.Localization.UiNative.Checkbox(global::XASlave.Localization.UiLocale.Native("S6244F30C03474B12"), ref removeGameTitle))
+        {
+            plugin.Configuration.WindowRenamerRemoveGameTitle = removeGameTitle;
+            plugin.Configuration.Save();
+            if (enabled)
+                plugin.WindowRenamer.ApplyFromConfig(plugin.Configuration);
+        }
+
+        ImGui.Spacing();
+
         // Custom title text box
         ImGui.Text(global::XASlave.Localization.UiLocale.Get("SB824A6F02CADB68E"));
         ImGui.SetNextItemWidth(Scale(300f));
@@ -149,7 +173,7 @@ public partial class SlaveWindow
         var previewTitle = string.IsNullOrWhiteSpace(windowRenamerTitleInput)
             ? "FINAL FANTASY XIV"
             : windowRenamerTitleInput;
-        previewTitle = plugin.WindowRenamer.BuildPreviewTitle(previewTitle, usePid, showCurrentCharacter);
+        previewTitle = plugin.WindowRenamer.BuildPreviewTitle(previewTitle, usePid, showCurrentCharacter, removeGameTitle: removeGameTitle, showHomeworld: showHomeworld);
 
         var compatibilityActive = plugin.WindowRenamer.IsXIVWindowResizerCompatibilityActive;
         var compatibilityError = plugin.WindowRenamer.HasXIVWindowResizerCompatibilityError;

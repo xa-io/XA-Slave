@@ -113,7 +113,7 @@ public partial class SlaveWindow
         }
     }
 
-    private bool TryGetXagmanSelectionRoster(XagmanRole role, bool checkExclusions, out List<XagmanCharacterSelectionCandidate> roster, out UiMessage message)
+    private bool TryGetXagmanSelectionRoster(XagmanRole role, bool checkExclusions, out List<XagmanCharacterSelectionCandidate> roster, out UiMessage message, IReadOnlyList<XagmanCharacterSelectionMember>? additionalOwners = null)
     {
         roster = new();
         message = UiMessage.Raw(string.Empty);
@@ -141,6 +141,19 @@ public partial class SlaveWindow
         var names = role == XagmanRole.Tony
             ? cfg.XagmanTonyCharacters.Select(entry => entry?.CharacterNameWorld ?? string.Empty).ToList()
             : cfg.XagmanFranchiseCharacters.ToList();
+        var suppliedIds = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+        if (additionalOwners != null && role == XagmanRole.FranchiseOwner)
+        {
+            // Preserve an existing CID match under a renamed character before considering new roster rows.
+            var existingIds = names.Where(name => ids.ContainsKey(name)).SelectMany(name => ids[name]).ToHashSet();
+            var keys = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var member in additionalOwners)
+            {
+                suppliedIds[member.CharacterNameWorld] = member.ContentId;
+                if (existingIds.Contains(member.ContentId) || !keys.Add(member.CharacterNameWorld)) continue;
+                names.Add(member.CharacterNameWorld);
+            }
+        }
         for (var index = 0; index < names.Count; index++)
         {
             var name = names[index]?.Trim() ?? string.Empty;
@@ -153,7 +166,7 @@ public partial class SlaveWindow
                     GetDisplayCharacterName(name, IsCharacterListAnonymizationEnabled()));
                 return false;
             }
-            var contentId = values?.FirstOrDefault() ?? 0;
+            var contentId = values?.FirstOrDefault() ?? suppliedIds.GetValueOrDefault(name);
             roster.Add(new XagmanCharacterSelectionCandidate(index, name, contentId,
                 AutoRetainerExclusionPolicy.IsCharacterAllowed(name, unchecked((long)contentId),
                     checkExclusions && cfg.XagmanHonorArExclusions, exclusions)));
@@ -227,9 +240,24 @@ public partial class SlaveWindow
             SetXagmanCharacterListStatus(state, XagmanCharacterListText("Could not access the clipboard: {0}", UiMessage.FromException(ex)), true);
             return;
         }
+        var supplyHandoff = json.StartsWith(LazyCrafterClipboardPrefix, StringComparison.Ordinal);
+        if (supplyHandoff)
+        {
+            if (role != XagmanRole.FranchiseOwner)
+            {
+                SetXagmanCharacterListStatus(state, UiMessage.Key("SAD5B29877C321F10"), true);
+                return;
+            }
+            json = json[LazyCrafterClipboardPrefix.Length..];
+        }
         if (!XagmanCharacterSelectionService.TryDeserialize(json, role, out var saved, out var message))
         {
             SetXagmanCharacterListStatus(state, message, true);
+            return;
+        }
+        if (supplyHandoff)
+        {
+            ImportCrafterSupplyOwners(saved, state);
             return;
         }
         var replacement = (plugin.Configuration.XagmanSavedCharacterLists ?? new()).ToList();
@@ -284,16 +312,17 @@ public partial class SlaveWindow
         SetXagmanCharacterListStatus(state, XagmanCharacterListText("Deleted '{0}'.", saved.Name));
     }
 
-    private void LoadXagmanCharacterSelection(XagmanRole role, XagmanCharacterSelection saved, XagmanCharacterListUiState state)
+    private void LoadXagmanCharacterSelection(XagmanRole role, XagmanCharacterSelection saved, XagmanCharacterListUiState state, bool supplyHandoff = false)
     {
         if (!CheckXagmanCharacterListIdle(state)) return;
         // Clearing an explicitly empty preset needs no roster, cached identities or external exclusions.
         var roster = new List<XagmanCharacterSelectionCandidate>();
-        if (saved.Characters?.Count > 0 && !TryGetXagmanSelectionRoster(role, true, out roster, out var rosterMessage))
+        if (saved.Characters?.Count > 0 && !TryGetXagmanSelectionRoster(role, true, out roster, out var rosterMessage, supplyHandoff ? saved.Characters : null))
         {
             SetXagmanCharacterListStatus(state, rosterMessage, true);
             return;
         }
+        if (supplyHandoff) roster.RemoveAll(candidate => candidate.Index >= plugin.Configuration.XagmanFranchiseCharacters.Count);
         if (!XagmanCharacterSelectionService.TryMatch(saved, role, roster, out var match, out var message))
         {
             SetXagmanCharacterListStatus(state, message, true);

@@ -202,6 +202,9 @@ public sealed class XagmanGreenValueSnapshot
 
 public sealed class XagmanTradeCapacityForecast
 {
+    // Sparse per-visit quantities, indexed into SelectedOwnerKeys and Items. Empty = unavailable.
+    public string VisitPlan { get; set; } = string.Empty;
+    public bool VisitPlanUncertain { get; set; }
     public DateTime GeneratedAtUtc { get; set; }
     public string Revision { get; set; } = string.Empty;
     public int SelectedOwnerCount { get; set; }
@@ -223,6 +226,11 @@ public sealed class XagmanTradeCapacityForecastItem
     public int StackSize { get; set; }
     public long IncomingToTonyQuantity { get; set; }
     public long NeededFromTonyQuantity { get; set; }
+    // Only the advisory projection applies live goal adjustments. Preserve scheduling inputs.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? RemainingGive { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? RemainingTake { get; set; }
     public int AllAvailableRequestCount { get; set; }
     public int KnownOwnerCount { get; set; }
     public int UnknownOwnerCount { get; set; }
@@ -244,6 +252,22 @@ public sealed class XagmanTradeProgressPresence
     public DateTime ObservedAtUtc { get; set; }
     public double ScanAgeSeconds { get; set; } = double.MaxValue;
     public XagmanTradeProgressPresence Copy() => (XagmanTradeProgressPresence)MemberwiseClone();
+}
+
+public sealed class XagmanLiveTrade
+{
+    public DateTime SampleUtc { get; set; }
+    public DateTime ProgressUtc { get; set; }
+    public int Slots { get; set; } = -1;
+    public int GilRoom { get; set; } = -1;
+    public int Pending { get; set; } = -1;
+    public bool? Busy { get; set; }
+    public bool Open { get; set; }
+    public bool Accepting { get; set; }
+    public string StopRequest { get; set; } = string.Empty;
+    public string ReadyRequest { get; set; } = string.Empty;
+    public int Retries { get; set; }
+    public XagmanLiveTrade Copy() => (XagmanLiveTrade)MemberwiseClone();
 }
 
 public sealed class XagmanPeerPresence
@@ -326,6 +350,7 @@ public sealed class XagmanPeerPresence
     // A roster result is absent for idle clients and older peers. Processed counts include skips.
     public bool? OwnerRosterSucceeded { get; set; }
     public int QueueNumber { get; set; }
+    public XagmanLiveTrade? LiveTrade { get; set; }
     public XagmanTradeProgressPresence? TradeProgress { get; set; }
     public XagmanTradeProgressPresence? TradeSettlement { get; set; }
     public string ActiveTradePartner { get; set; } = string.Empty;
@@ -364,6 +389,8 @@ public sealed class XagmanPeerPresence
     public string SupplyPassId { get; set; } = string.Empty;
     public string SupplyCoordinatorInstanceId { get; set; } = string.Empty;
     public bool SupplyPassComplete { get; set; }
+    public string SupplyTransitionRegion { get; set; } = string.Empty;
+    public string SupplyRemainingRegions { get; set; } = string.Empty;
     public bool SupplyPassClosing { get; set; }
     public int OwnerCompletionRevision { get; set; }
     public string OwnerCompletionToken { get; set; } = string.Empty;

@@ -16,6 +16,9 @@ namespace XASlave;
 public class ReloggerCharacterData
 {
     public long CID { get; set; }
+    public Dictionary<uint, int> CrafterSupplyCounts { get; set; } = new();
+    public CrafterJobLevels? CrafterLevels { get; set; }
+    public int? CrafterFireShards { get; set; }
     public int HighestLevel { get; set; }
     public int Gil { get; set; }
     public string FcName { get; set; } = "";
@@ -375,6 +378,8 @@ public class Configuration : IPluginConfiguration
     public string WindowRenamerTitle { get; set; } = "";
     public bool WindowRenamerUseProcessId { get; set; } = false;
     public bool WindowRenamerShowCurrentCharacter { get; set; } = false;
+    public bool WindowRenamerShowHomeworld { get; set; } = false;
+    public bool WindowRenamerRemoveGameTitle { get; set; } = false;
 
     // Toon Mods
     public bool AutoSkipCutscenesEnabled { get; set; } = false;
@@ -699,6 +704,15 @@ public class Configuration : IPluginConfiguration
 
     public bool MenuAutomatedTasksExpanded { get; set; } = true;
     public bool MenuCityShenanigansExpanded { get; set; } = true;
+    public Dictionary<uint, LazyCrafterProfile> LazyCrafterProfiles { get; set; } = new();
+    public List<string> LazyCrafterCharacters { get; set; } = new();
+    public bool LazyCrafterHideCompleted { get; set; }
+    public bool LazyCrafterHideFcs { get; set; }
+    public bool LazyCrafterShowNonFc { get; set; }
+    public int LazyCrafterLocationSet { get; set; }
+    public Dictionary<string, Vector3> LazyCrafterPositions { get; set; } = new();
+    public HashSet<uint> LazyCrafterDiscardItems { get; set; } = new();
+
     public bool MenuFcRelationsExpanded { get; set; } = true;
     public bool MenuFieldOperationsExpanded { get; set; } = true;
     public bool MenuUtilityExpanded { get; set; } = true;

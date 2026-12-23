@@ -30554,4 +30554,166 @@ Sebaiknya lakukan saat pangkat Anda 6+ agar memiliki akses penawaran plot.</valu
   <data name="SA5154634FACCCE96" xml:space="preserve">
     <value>Slot kiriman FO (perkiraan)</value>
   </data>
+  <data name="S6244F30C03474B12" xml:space="preserve">
+    <value>Hapus Final Fantasy XIV</value>
+  </data>
+  <data name="S4FACD28ABC401C1F" xml:space="preserve">
+    <value>Tampilkan dunia asal</value>
+  </data>
+  <data name="S0046D4B051CBB6AE" xml:space="preserve">
+    <value>XA Lazy Crafter</value>
+  </data>
+  <data name="S9B4B9934BFA8BEBB" xml:space="preserve">
+    <value>Perbarui inventaris dari XA Database</value>
+  </data>
+  <data name="S1F3235F5EA4BCC2A" xml:space="preserve">
+    <value>Atur posisi</value>
+  </data>
+  <data name="SA3E86F85B3EC6473" xml:space="preserve">
+    <value>Pilih set yang berbeda pada tiap klien agar karakter tidak berdiri di tempat yang sama.</value>
+  </data>
+  <data name="SEB083727D7CD300C" xml:space="preserve">
+    <value>Ekspor daftar karakter</value>
+  </data>
+  <data name="SF1D58C26A4D6A8E9" xml:space="preserve">
+    <value>Level profesi</value>
+  </data>
+  <data name="S3D6447F3A8B85AD7" xml:space="preserve">
+    <value>Buang barang hasil kerajinan</value>
+  </data>
+  <data name="S0A0896C924B62F42" xml:space="preserve">
+    <value>AutoRetainer, Lifestream, vnavmesh, dan Artisan harus tersedia dan tidak sedang digunakan.</value>
+  </data>
+  <data name="S72DF47E2C151802B" xml:space="preserve">
+    <value>Periksa persyaratan karakter dan log tugas.</value>
+  </data>
+  <data name="S5A6A3248C13C30D7" xml:space="preserve">
+    <value>Barang yang diperlukan</value>
+  </data>
+  <data name="SFFD60904092C8C7A" xml:space="preserve">
+    <value>Persediaan awal</value>
+  </data>
+  <data name="S5B0C2E13B644B127" xml:space="preserve">
+    <value>Tambah NPC</value>
+  </data>
+  <data name="SC8F176890C055172" xml:space="preserve">
+    <value>Hapus NPC</value>
+  </data>
+  <data name="S822BAB8D41BCA8D7" xml:space="preserve">
+    <value>Jumlah</value>
+  </data>
+  <data name="S46D13BBA91C65470" xml:space="preserve">
+    <value>Cari menurut nama atau ID</value>
+  </data>
+  <data name="SF5C9BD131486E793" xml:space="preserve">
+    <value>Tampilkan lainnya</value>
+  </data>
+  <data name="S2DF01A03FF43400B" xml:space="preserve">
+    <value>Tidak ada kecocokan</value>
+  </data>
+  <data name="SAE04DB54A6035670" xml:space="preserve">
+    <value>Tujuan Lifestream</value>
+  </data>
+  <data name="SC99E1918A202BDFB" xml:space="preserve">
+    <value>Atur wilayah, posisi, dan tujuan perjalanan untuk {0}.</value>
+  </data>
+  <data name="S913E79FA134BCF28" xml:space="preserve">
+    <value>{0} tidak menjual {1}.</value>
+  </data>
+  <data name="S9508092BAD84779A" xml:space="preserve">
+    <value>Pandai besi yang kembali tanpa palu yang dapat digunakan juga dapat membeli satu palu pemula.</value>
+  </data>
+  <data name="S37E675729ACC559E" xml:space="preserve">
+    <value>Lazy Crafter</value>
+  </data>
+  <data name="S93ECDB23DDECF104" xml:space="preserve">
+    <value>Kelas tempur tertinggi</value>
+  </data>
+  <data name="SFEABECD81ED6E97F" xml:space="preserve">
+    <value>Kelas perajin tertinggi</value>
+  </data>
+  <data name="S621D8625F9B2093C" xml:space="preserve">
+    <value>Sembunyikan Lv 25+</value>
+  </data>
+  <data name="S616CB985CA07E07A" xml:space="preserve">
+    <value>Ekspor karakter yang kekurangan persediaan</value>
+  </data>
+  <data name="S29A390F9237E3C84" xml:space="preserve">
+    <value>Hapus semua centang</value>
+  </data>
+  <data name="S1B18EBBC3F490C84" xml:space="preserve">
+    <value>Tempur</value>
+  </data>
+  <data name="S57F64BF9715866AB" xml:space="preserve">
+    <value>Kerajinan</value>
+  </data>
+  <data name="S7FDB4C8FBBA7861A" xml:space="preserve">
+    <value>Sembunyikan anggota FC</value>
+  </data>
+  <data name="SF2F75A1D038E80FF" xml:space="preserve">
+    <value>Tampilkan karakter tanpa FC</value>
+  </data>
+  <data name="SA0AC4A61657F19BE" xml:space="preserve">
+    <value>Batas waktu menunggu FO {0} menyelesaikan perpindahan wilayah telah habis.</value>
+  </data>
+  <data name="S145067574B593EB0" xml:space="preserve">
+    <value>Slot kosong</value>
+  </data>
+  <data name="S6A2684DD2C3FC6C5" xml:space="preserve">
+    <value>Kapasitas gil</value>
+  </data>
+  <data name="SEDAF98D343C7AA10" xml:space="preserve">
+    <value>Jendela perdagangan</value>
+  </data>
+  <data name="S190CA79F9BB6D292" xml:space="preserve">
+    <value>Kemajuan terakhir</value>
+  </data>
+  <data name="SCFBD7D86CBDFC3F0" xml:space="preserve">
+    <value>Memulihkan perdagangan</value>
+  </data>
+  <data name="SCBA233163081BE45" xml:space="preserve">
+    <value>Pemulihan perdagangan terhenti. Periksa log tugas sebelum melanjutkan.</value>
+  </data>
+  <data name="SA1A0D043D2A96945" xml:space="preserve">
+    <value>kunjungan ke dunia pertemuan</value>
+  </data>
+  <data name="SF15497F3FC358CF9" xml:space="preserve">
+    <value>Perkiraan rotasi</value>
+  </data>
+  <data name="S6B95CAB318B4C9AB" xml:space="preserve">
+    <value>Terbatas atau belum pasti</value>
+  </data>
+  <data name="SF5E39F01AEF1AA42" xml:space="preserve">
+    <value>Menunggu data</value>
+  </data>
+  <data name="S87ED6E6AB08EB1C7" xml:space="preserve">
+    <value>Slot terpakai</value>
+  </data>
+  <data name="S10A97F1872AEB755" xml:space="preserve">
+    <value>Item diterima</value>
+  </data>
+  <data name="S5185BC2896848871" xml:space="preserve">
+    <value>Rotasi pada</value>
+  </data>
+  <data name="S37DF5E776DB7ECA8" xml:space="preserve">
+    <value>Pemilik terdampak pertama</value>
+  </data>
+  <data name="SD468D67F24787B47" xml:space="preserve">
+    <value>Tony kosong tambahan</value>
+  </data>
+  <data name="SD3639B78228B4B6C" xml:space="preserve">
+    <value>Data lebih dari 24 jam</value>
+  </data>
+  <data name="S813564C8AC24426E" xml:space="preserve">
+    <value>Urutan kunjungan bisa berubah</value>
+  </data>
+  <data name="SBF428D3FF5C6E4DE" xml:space="preserve">
+    <value>Pasokan</value>
+  </data>
+  <data name="SBDB6A81178FD8D09" xml:space="preserve">
+    <value>Kekurangan slot</value>
+  </data>
+  <data name="S0CE47F46581FE139" xml:space="preserve">
+    <value>Uji pengambilan repositori</value>
+  </data>
 </root>

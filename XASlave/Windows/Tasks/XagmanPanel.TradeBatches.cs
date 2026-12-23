@@ -41,9 +41,17 @@ public partial class SlaveWindow
         internal bool RecoveringCapacity;
         internal bool TradeWindowWasOpen;
         internal int PendingPhysicalEntries = -1;
+        internal DateTime LastDeliveryUtc;
+        internal DateTime OfferUtc;
+        internal DateTime NextInventoryCheck;
+        internal long VerifiedDelivered;
+        internal bool AwaitingRestart;
+        internal int StallRetries;
+        internal Dictionary<(uint, bool), int>? SettledTotals;
     }
 
     private XagmanTradeBatchRun? xagmanTradeBatch;
+    private bool xagmanRestartFailed;
     private XagmanTradeFailureKind xagmanBatchLegacyFailureKind;
     private bool HasXagmanCapacityTradeStarted => xagmanTradeBatch?.StartedPhysicalOffer == true;
 
@@ -174,6 +182,9 @@ public partial class SlaveWindow
         run.StartedAt = DateTime.UtcNow;
         run.QuietSince = DateTime.MinValue;
         run.Trading = run.SawBusy = run.Stopping = run.LegacyFailure = false;
+        run.AwaitingRestart = false;
+        run.NextInventoryCheck = DateTime.MinValue;
+        run.VerifiedDelivered = 0;
         run.Offered.Clear();
         run.PendingPhysicalEntries = -1;
         run.TradeWindowWasOpen = false;
@@ -261,11 +272,26 @@ public partial class SlaveWindow
                 if (!plugin.DropboxQueue.TryCaptureXagmanTradeStacks(out var stacks, out failure))
                     return FailXagmanTradeBatch(failure, out failure);
                 run.Before = SumXagmanTradeStacks(stacks);
+                if (run.SettledTotals is { } settled && (settled.Count != run.Before.Count
+                    || settled.Any(pair => !run.Before.TryGetValue(pair.Key, out var count) || count != pair.Value)))
+                    return FailXagmanTradeBatch("Inventory changed after settlement. No retry was sent.", out failure);
                 if (run.RecoveringCapacity)
                 {
                     var capacity = PollXagmanTradeCapacity(run.RequestId, out var slots, out failure, validateSupply);
                     if (capacity == XagmanTradeCapacityState.Pending) return XagmanBatchProgress.Pending;
                     if (capacity == XagmanTradeCapacityState.Invalid) return FailXagmanTradeBatch(failure, out failure);
+                    if (run.SettledTotals != null)
+                    {
+                        if (!TryGetXagmanTradeCapacityLocal(out var local)
+                            || !TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out _)
+                            || peer.TradeCapacityResponseRequestId != run.RequestId
+                            || !XagmanTradeCapacityProtocol.IsFresh(now, peer.TradeCapacityResponseObservedAtUtc, 5)
+                            || FreshXagmanLiveTrade(peer) is not { Accepting: true, Busy: false, Open: false, Pending: 0, Slots: >= 0 } live)
+                            return FailXagmanTradeBatch("Receiver readiness expired before retry. Remaining items were retained.", out failure);
+                        slots = Math.Min(slots, live.Slots);
+                        if (run.Remaining.Any(item => item.ItemId == 1 && item.Quantity > live.GilRoom))
+                            return FailXagmanTradeBatch("Receiver gil capacity is insufficient or unknown. Remaining items were retained.", out failure);
+                    }
                     var plan = XagmanTradeBatchPlanner.PlanRecoveryQueue(run.Remaining, stacks, slots);
                     if (!plan.IsValid) return FailXagmanTradeBatch(plan.FailureReason, out failure);
                     if (plan.Selected.Count == 0)
@@ -313,11 +339,14 @@ public partial class SlaveWindow
                     return FailXagmanTradeBatch(failure, out failure);
                 if (!plugin.IpcClient.DropboxBeginTrading())
                     return FailXagmanTradeBatch("Dropbox rejected the bounded trade start.", out failure);
+                run.SettledTotals = null;
+                run.OfferUtc = now;
                 run.StartedPhysicalOffer = true;
                 run.Trading = true;
                 run.StartedAt = now;
                 run.QuietSince = DateTime.MinValue;
                 xagmanObservedDropboxBusy = true;
+                if (!run.OutsideNetwork) PublishXagmanPresence();
                 plugin.TaskRunner.AddLog($"Xagman: started Dropbox with {run.Offered.Count} item selections for {run.Partner}.");
                 return XagmanBatchProgress.Pending;
             }
@@ -383,8 +412,41 @@ public partial class SlaveWindow
                 run.StartedAt = now;
                 run.TradeWindowWasOpen = tradeOpen;
                 run.PendingPhysicalEntries = pending;
+                if (!run.OutsideNetwork) PublishXagmanPresence();
             }
             run.SawBusy |= busy || tradeOpen || pending > 0;
+            if (!run.OutsideNetwork && !run.Stopping && (busy || tradeOpen || pending > 0))
+            {
+                if (now >= run.NextInventoryCheck)
+                {
+                    run.NextInventoryCheck = now.AddSeconds(5);
+                    if (plugin.DropboxQueue.TryCaptureXagmanTradeStacks(out var current, out _))
+                    {
+                        var observation = XagmanTradeBatchAccounting.Reconcile(run.Remaining, run.Offered,
+                            run.Before, SumXagmanTradeStacks(current));
+                        // A high-water mark prevents a fluctuating scan from extending the deadline.
+                        if (observation.IsValid && observation.DeliveredQuantity > run.VerifiedDelivered)
+                        {
+                            run.VerifiedDelivered = observation.DeliveredQuantity;
+                            run.LastDeliveryUtc = run.StartedAt = now;
+                            PublishXagmanPresence();
+                        }
+                    }
+                }
+                var lastMovement = run.LastDeliveryUtc > run.OfferUtc ? run.LastDeliveryUtc : run.OfferUtc;
+                if (XagmanTradeNeedsRestart((now - run.StartedAt).TotalSeconds, (now - lastMovement).TotalSeconds))
+                    return BeginXagmanTradeRestart(run, now, busy, tradeOpen, pending, out failure);
+            }
+            if (run.AwaitingRestart)
+            {
+                if ((now - run.StartedAt).TotalSeconds > 15)
+                    return FailXagmanTradeBatch($"Trade restart timed out for {run.Partner}: local busy={busy}, window={tradeOpen}, receiver readiness unconfirmed.", out failure);
+                if (!IsXagmanRestartReceiverReady(run) || GetXagmanTradeFailureKind(out _) == XagmanTradeFailureKind.TradeCanceled)
+                {
+                    run.QuietSince = DateTime.MinValue;
+                    return XagmanBatchProgress.Pending;
+                }
+            }
             if (busy || tradeOpen || pending > 0)
             {
                 run.QuietSince = DateTime.MinValue;
@@ -402,8 +464,14 @@ public partial class SlaveWindow
             var reconciled = XagmanTradeBatchAccounting.Reconcile(run.Remaining, run.Offered, run.Before, after);
             if (!reconciled.IsValid)
                 return FailXagmanTradeBatch(reconciled.FailureReason, out failure);
+            if (!run.OutsideNetwork && !run.Stopping && reconciled.Remaining.Count > 0
+                && reconciled.DeliveredQuantity < run.Offered.Sum(item => (long)item.Quantity))
+                return BeginXagmanTradeRestart(run, now, busy, tradeOpen, pending, out failure);
+            if (!run.OutsideNetwork && reconciled.DeliveredQuantity < run.VerifiedDelivered)
+                return FailXagmanTradeBatch("Settled inventory contradicted earlier trade progress.", out failure);
             run.Remaining = reconciled.Remaining.ToList();
             var delivered = reconciled.DeliveredQuantity;
+            if (!run.OutsideNetwork) InvalidateXagmanTradeCapacityForecast();
             var cleared = run.Stopping
                 ? plugin.DropboxQueue.TryClearStoppedXagmanQueue(run.ProviderIdentity, stopConfirmed: true, out failure)
                 : plugin.DropboxQueue.TryReplaceXagmanQueue(Array.Empty<XagmanTradeBatchItem>(), out failure);
@@ -421,6 +489,20 @@ public partial class SlaveWindow
                 CancelXagmanTradeBatch();
                 return XagmanBatchProgress.Completed;
             }
+            if (run.AwaitingRestart)
+            {
+                if (delivered > 0) run.StallRetries = 0;
+                if (run.StallRetries >= 3)
+                    return FailXagmanTradeBatch("Three coordinated retries made no progress. Remaining items were retained.", out failure);
+                run.StallRetries++;
+                run.SettledTotals = after;
+                run.RecoveringCapacity = true;
+                run.NoProgress = 0;
+                plugin.TaskRunner.AddLog($"Xagman: {run.Partner} confirmed restart. Delivered={delivered}, remaining={run.Remaining.Sum(item => (long)item.Quantity)}, retry={run.StallRetries}/3.");
+                return RequestNextXagmanTradeCapacity(run, out failure)
+                    ? XagmanBatchProgress.Pending : FailXagmanTradeBatch(failure, out failure);
+            }
+            if (delivered > 0) run.StallRetries = 0;
             if (!run.RecoveringCapacity && !run.OutsideNetwork)
                 return FailXagmanTradeBatch("Dropbox ended with undelivered quantities and no inventory-space rejection.", out failure);
             if (run.OutsideNetwork)
@@ -441,6 +523,138 @@ public partial class SlaveWindow
         }
     }
 
+    // Queue activity can buy time, but repeated open/close cycles cannot mask a stall.
+    private static bool XagmanTradeNeedsRestart(double idleSeconds, double secondsWithoutDelivery)
+        => idleSeconds > 60 || secondsWithoutDelivery > 120;
+
+    private static bool XagmanRestartMatches(XagmanLiveTrade live, string requestId)
+        => live.Accepting && live.Busy == false && !live.Open && live.Pending == 0
+            && !string.IsNullOrEmpty(requestId) && live.ReadyRequest == requestId;
+
+    private static XagmanLiveTrade? FreshXagmanLiveTrade(XagmanPeerPresence peer)
+    {
+        var now = DateTime.UtcNow;
+        return peer.IsLoggedIn && !peer.RecoverySuspended && peer.LiveTrade is { } live
+            && XagmanTradeCapacityProtocol.IsFresh(now, peer.LastSeenUtc, 5)
+            && XagmanTradeCapacityProtocol.IsFresh(now, live.SampleUtc, 5) ? live : null;
+    }
+
+    private XagmanLiveTrade CaptureXagmanLiveTrade(XagmanPeerPresence presence)
+    {
+        var live = new XagmanLiveTrade { SampleUtc = DateTime.UtcNow, Open = AddonHelper.IsAddonVisible("Trade") };
+        if (TryGetXagmanLiveLocalMainInventoryFreeSlots(out var slots)) live.Slots = slots;
+        if (TryGetXagmanLiveGil(out var gil) && gil is >= 0 and <= 999999999) live.GilRoom = 999999999 - gil;
+        if (plugin.IpcClient.DropboxTryGetBusy(out var busy)) live.Busy = busy;
+        if (plugin.DropboxQueue.TryCaptureXagmanProviderIdentity(out var provider, out _)
+            && plugin.DropboxQueue.TryGetXagmanPendingEntryCount(provider, out var pending, out _))
+            live.Pending = pending;
+        if (presence.TradeProgress != null && xagmanTradeWait is { } wait)
+            live.ProgressUtc = wait.LastProgressUtc;
+        if (xagmanTradeBatch is { OutsideNetwork: false } run && run.RequestId == presence.TradeCapacityRequestId)
+        {
+            if (run.LastDeliveryUtc > live.ProgressUtc) live.ProgressUtc = run.LastDeliveryUtc;
+            if (run.AwaitingRestart && run.Stopping) live.StopRequest = run.RequestId;
+            live.Retries = run.StallRetries;
+        }
+        if (presence.TradeCapacityResponseRequestId.Length > 0
+            && TryGetXagmanTradeCapacityLocal(out var local)
+            && TryGetXagmanTradeCapacityConnectedPeer(local, out var sender, out _)
+            && sender.TradeCapacityRequestId == presence.TradeCapacityResponseRequestId
+            && FreshXagmanLiveTrade(sender) is { } outgoing)
+        {
+            // Tony can be a passive receiver with no local TaskRunner inventory monitor.
+            if (outgoing.ProgressUtc > live.ProgressUtc) live.ProgressUtc = outgoing.ProgressUtc;
+            live.Retries = outgoing.Retries;
+        }
+        if (xagmanCapacityResponse is { } response && response.Id == presence.TradeCapacityResponseRequestId
+            && response.ReceiverProvider != null && ReferenceEquals(response.ReceiverProvider, provider)
+            && xagmanDropboxAutoAcceptState == true && live is { Open: false, Busy: false, Pending: 0 }
+            && TryReadXagmanNetworkDropboxQueue(out var accepting, out var queued) && accepting && !queued)
+        {
+            live.Accepting = true;
+            if (response.RecoveryReady) live.ReadyRequest = response.Id;
+        }
+        return live;
+    }
+
+    private XagmanBatchProgress BeginXagmanTradeRestart(XagmanTradeBatchRun run, DateTime now,
+        bool busy, bool open, int pending, out string failure)
+    {
+        failure = string.Empty;
+        run.AwaitingRestart = true;
+        if (!TryGetXagmanTradeCapacityLocal(out var local)
+            || !TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out _)
+            || peer.TradeCapacityResponseRequestId != run.RequestId
+            || peer.TradeCapacityResponseRequesterInstanceId != plugin.InstanceId
+            || peer.TradeCapacityResponseRequesterContentId != run.ContentId
+            || FreshXagmanLiveTrade(peer) is not { } remote)
+            return FailXagmanTradeBatch("Trade stalled without fresh matching receiver status. No retry was sent.", out failure);
+
+        plugin.TaskRunner.AddLog($"Xagman: settling {run.Partner}, request={run.RequestId}, busy={busy}, open={open}, pending={pending}, receiver busy={remote.Busy}, open={remote.Open}, pending={remote.Pending}, slots={remote.Slots}, verified={run.VerifiedDelivered}, elapsed={(now - run.OfferUtc).TotalSeconds:F0}s.");
+        run.Stopping = true;
+        run.StartedAt = now;
+        run.QuietSince = DateTime.MinValue;
+        if (!TryStopXagmanDropboxTradeQueue(preserveCapacityBatch: true) || !TrySetXagmanDropboxAutoAccept(false))
+            return FailXagmanTradeBatch("Trade restart could not stop the original queue and disable acceptance.", out failure);
+        PublishXagmanPresence();
+        if (open) TryAbortXagmanTradeWindow();
+        return XagmanBatchProgress.Pending;
+    }
+
+    private bool IsXagmanRestartReceiverReady(XagmanTradeBatchRun run)
+        => TryGetXagmanTradeCapacityLocal(out var local)
+            && TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out _)
+            && peer.TradeCapacityResponseRequestId == run.RequestId
+            && peer.TradeCapacityResponseRequesterInstanceId == plugin.InstanceId
+            && peer.TradeCapacityResponseRequesterContentId == run.ContentId
+            && FreshXagmanLiveTrade(peer) is { } live && XagmanRestartMatches(live, run.RequestId);
+
+    // Only the passive side of this exact exchange may acknowledge. Never abort a
+    // receiver's outgoing queue or transfer a receipt to a new provider or nonce.
+    private void UpdateXagmanTradeRestartReceiver()
+    {
+        if (xagmanTradeBatch != null || xagmanCapacityResponse is not { RecoveryReady: false } response
+            || response.ReceiverProvider == null
+            || !TryGetXagmanTradeCapacityLocal(out var local)
+            || !TryGetXagmanTradeCapacityConnectedPeer(local, out var peer, out var identity)
+            || peer.TradeCapacityRequestId != response.Id || peer.TradeCapacityRequestReceiverInstanceId != plugin.InstanceId
+            || peer.TradeCapacityRequestReceiverContentId != local.CharacterId
+            || FreshXagmanLiveTrade(peer) is not { } remote || remote.StopRequest != response.Id
+            || GetCurrentXagmanTradeProgressPresence() is { Settling: true }
+            || !XagmanTradeCapacityProtocol.MatchesIdentity(response.Local, local)
+            || !XagmanTradeCapacityProtocol.MatchesIdentity(response.Peer, identity)
+            || !TryRequireXagmanTradeVersions(out _)
+            || !plugin.DropboxQueue.IsXagmanProviderIdentityCurrent(response.ReceiverProvider, out _)) return;
+        if (!response.RecoveryStopped)
+        {
+            if (!TryReadXagmanNetworkDropboxQueue(out _, out var selected) || selected
+                || !plugin.DropboxQueue.TryGetXagmanPendingEntryCount(response.ReceiverProvider, out var entries, out _) || entries != 0
+                || !TrySetXagmanDropboxAutoAccept(false)
+                || !plugin.IpcClient.DropboxTryGetBusy(out var receiverBusy)
+                || (receiverBusy && !TryStopXagmanDropboxTradeQueue(preserveCapacityBatch: true))) return;
+            response.RecoveryStopped = true;
+            if (AddonHelper.IsAddonVisible("Trade")) TryAbortXagmanTradeWindow();
+            plugin.TaskRunner.AddLog($"Xagman: receiver settling request {response.Id} from {peer.ActiveCharacter}.");
+            PublishXagmanPresence();
+            return;
+        }
+        if (remote.Busy != false || remote.Open || AddonHelper.IsAddonVisible("Trade")
+            || GetXagmanTradeFailureKind(out _) == XagmanTradeFailureKind.TradeCanceled
+            || !plugin.IpcClient.DropboxTryGetBusy(out var busy) || busy
+            || !plugin.DropboxQueue.TryGetXagmanPendingEntryCount(response.ReceiverProvider, out var pending, out _) || pending != 0)
+        {
+            response.QuietSince = DateTime.MinValue;
+            return;
+        }
+        if (response.QuietSince == DateTime.MinValue) response.QuietSince = DateTime.UtcNow;
+        if ((DateTime.UtcNow - response.QuietSince).TotalSeconds < 1) return;
+        if (!TryRequireXagmanReceiverAutoAccept(global::XASlave.Localization.UiMessage.Authored("the current receiver exchange"))
+            || xagmanDropboxAutoAcceptState != true || !TryReadXagmanNetworkDropboxQueue(out var accepting, out var queued)
+            || !accepting || queued) return;
+        response.RecoveryReady = true;
+        PublishXagmanPresence();
+    }
+
     private XagmanBatchProgress FailXagmanTradeBatch(string reason, out string failure)
     {
         // Never clear a possibly live provider queue. Ordinary halt/recovery retains the
@@ -457,6 +671,7 @@ public partial class SlaveWindow
             }
             else reason += " Dropbox was replaced; the new provider was left untouched.";
         }
+        xagmanRestartFailed = xagmanTradeBatch is { AwaitingRestart: true } or { StallRetries: > 0 };
         failure = reason;
         CancelXagmanTradeBatch();
         plugin.TaskRunner.AddLog("Xagman: " + reason);
@@ -467,8 +682,10 @@ public partial class SlaveWindow
     {
         xagmanStatus = XagmanStatus.Error;
         xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage,
-            global::XASlave.Localization.UiMessage.Authored("Trade capacity could not be confirmed. See the task log."));
+            xagmanRestartFailed ? global::XASlave.Localization.UiMessage.Key("SCBA233163081BE45")
+                : global::XASlave.Localization.UiMessage.Authored("Trade capacity could not be confirmed. See the task log."));
         plugin.TaskRunner.AddLog("Xagman: " + reason);
+        xagmanRestartFailed = false;
         if (haltOwningTask) plugin.TaskRunner.RequestHalt(reason);
         PublishXagmanPresence();
     }

@@ -31,6 +31,7 @@ public partial class SlaveWindow
         internal float FinalReconciledAt;
         internal DateTime QuietSince;
         internal DateTime LastScanUtc;
+        internal DateTime LastProgressUtc;
         internal object? Provider;
         internal bool Settling;
         internal bool Settled;
@@ -119,7 +120,9 @@ public partial class SlaveWindow
             var snapshot = CaptureXagmanTradeProgressSnapshot(state);
             if (snapshot != null && plugin.Configuration.XagmanItems.Any(entry => IsXagmanGreenValueSelector(entry.SelectorKind)))
                 foreach (var key in snapshot.Quantities.Keys.Where(key => key.ItemId > 19)) state.Watched.Add(key);
+            var previousProgress = state.Monitor.ProgressSequence;
             state.Monitor.Observe(snapshot, state.GraceSeconds, state.Outgoing, state.Watched);
+            if (state.Monitor.ProgressSequence > previousProgress) state.LastProgressUtc = DateTime.UtcNow;
             if (snapshot != null) state.LastScanUtc = DateTime.UtcNow;
             plugin.TaskRunner.AddLog($"Xagman: trade inventory scan {state.Monitor.ScanSequence}, active {state.Monitor.ActiveSeconds:0}s, progress {state.Monitor.ProgressSequence}, unchanged {state.Monitor.IdleScans}/5, failed captures {state.Monitor.FailedScans}/5.");
             PublishXagmanPresence();

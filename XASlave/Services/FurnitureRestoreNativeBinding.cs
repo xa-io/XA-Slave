@@ -18,6 +18,7 @@ namespace XASlave.Services;
 internal sealed unsafe class FurnitureRestoreNativeBinding
 {
     private const string November25GameSha256 = "7CD1FED8AC63EEF70C9E1B0F112527D05CEAE39A5DAD747FE1112C98A44E9BE6";
+    private const string ClientStructs15043Sha256 = "0DDD4E29488696E86E7E808E15EAF73D09F5E22A024636F04FCED18C9F9FC77F";
     private const string November25ClientStructsSha256 = "2AAF96E82FB0E68F51CEDDB6A8EFC09C5F0F69B68E3CE647DE1B95ACBDFDE6D4";
     private const string NovemberGameSha256 = "CEB4260B2574476ACF72E7B6105D0A4F8D1BD78B4E7CAB5D8115C453F2F39339";
     private const string NovemberClientStructsSha256 = "2D268F54FB6C75B511C349BA49B00E8D197C09FF64FF380ACABDCAE42A1F7D9B";
@@ -117,7 +118,7 @@ internal sealed unsafe class FurnitureRestoreNativeBinding
         var bytes = File.ReadAllBytes(fileName);
         var gameHash = Convert.ToHexString(SHA256.HashData(bytes));
         var november = gameHash == NovemberGameSha256 && sdkHash is (NovemberClientStructsSha256 or NovemberStableClientStructsSha256)
-            || gameHash == November25GameSha256 && sdkHash == November25ClientStructsSha256;
+            || gameHash == November25GameSha256 && sdkHash is (November25ClientStructsSha256 or ClientStructs15043Sha256);
         if (!november)
         {
             if (sdkHash is not ("A47750CE4BE1910C8783231F398559BCCE43E4A6AE8D255351B3BBA8247D6F9D" or "98795452ED0636E3613850176310AEF1E4E8B85AE47A3E722FF2C325CF2801D2" or "F5A2C68CCECD3E199BDA572050E98902B2E7594066C95DC7826C2D4297CD0564"))

@@ -64,6 +64,7 @@ public partial class SlaveWindow
         xagmanOwnerCollectionCompletedKeys.Clear();
         xagmanSupplyVisitedOwners.Clear();
         xagmanSupplyOwnerCohort.Clear();
+        xagmanRegionalTransitionStarts.Clear();
         xagmanSupplyRunPassIds.Clear();
         xagmanSupplyPartialOwnerInstances.Clear();
         xagmanSupplyOwnerStockAtVisit.Clear();
@@ -89,6 +90,7 @@ public partial class SlaveWindow
     {
         if (!IsXagmanSupplyCycleActive()) return;
         xagmanSupplyPassClosing = false;
+        xagmanRegionalTransitionStarts.Clear();
         xagmanSupplyPassId = Guid.NewGuid().ToString("N");
         xagmanSupplyRunPassIds.Add(xagmanSupplyPassId);
         xagmanSupplyInventoryCachedAtUtc = DateTime.MinValue;
@@ -121,6 +123,31 @@ public partial class SlaveWindow
     // validates each character's route; regional matching and phased recovery stay regional.
     private bool IsXagmanSupplyRegionScoped(bool serverMatching)
         => serverMatching || IsXagmanCollectionFirstRunActive() || IsXagmanCapacityDrainActive();
+
+    // Publish the route and transition together. Deferred roster steps may run for many
+    // frames after the last local visit, before FinishXagmanOwnerSupplyPass starts logout.
+    private List<string> GetXagmanPublishedSupplyRoute(out string transitionRegion, out string remainingRegions)
+    {
+        transitionRegion = remainingRegions = string.Empty;
+        var pending = GetXagmanSupplyPendingDataCenters();
+        if (!IsXagmanSupplyCycleActive() || xagmanActiveRole != XagmanRole.FranchiseOwner
+            || xagmanOwnerSupplyPassComplete || xagmanOwnerSupplyWaitReady || xagmanStatus == XagmanStatus.Error
+            || string.IsNullOrWhiteSpace(xagmanOwnerSupplyPassId) || string.IsNullOrWhiteSpace(xagmanOwnerSupplyRegion)
+            || (!xagmanOwnerSupplyWaiting && pending.Count != 0)) return pending;
+
+        var tony = GetXagmanSupplyTonyPeer();
+        if (tony == null || !tony.ServerMatchingEnabled || tony.InstanceId != xagmanOwnerSupplyTonyInstance
+            || tony.SupplyPassId != xagmanOwnerSupplyPassId
+            || !xagmanOwnerSupplyRegion.Equals(WorldData.GetRegionOfDataCenter(tony.ServerMatchingActiveDataCenter),
+                StringComparison.OrdinalIgnoreCase)) return pending;
+
+        var regions = xagmanOwnerRunPlan.Where(IsXagmanSupplyOwnerUnresolved)
+            .Select(GetXagmanRegionOfChar).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (regions.Any(string.IsNullOrWhiteSpace)) return pending;
+        transitionRegion = xagmanOwnerSupplyRegion;
+        remainingRegions = string.Join("/", regions);
+        return new() { tony.ServerMatchingActiveDataCenter };
+    }
 
     private List<string> GetXagmanSupplyPendingDataCenters()
     {

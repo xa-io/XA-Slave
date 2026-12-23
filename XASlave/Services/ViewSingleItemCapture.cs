@@ -48,6 +48,7 @@ internal sealed record ViewSingleItemCapture(int Schema, string GameBuild, strin
     internal const string SupportedLayout = "CharaViewModelData:98:A47750CE4BE1910C8783231F398559BCCE43E4A6AE8D255351B3BBA8247D6F9D";
 
     internal const string NovemberLayout = "CharaViewModelData:98:2D268F54FB6C75B511C349BA49B00E8D197C09FF64FF380ACABDCAE42A1F7D9B";
+    internal const string Layout15043 = "CharaViewModelData:98:0DDD4E29488696E86E7E808E15EAF73D09F5E22A024636F04FCED18C9F9FC77F";
     internal const string November25Layout = "CharaViewModelData:98:2AAF96E82FB0E68F51CEDDB6A8EFC09C5F0F69B68E3CE647DE1B95ACBDFDE6D4";
 
     internal void ValidateFor(ViewSingleItemNativeContract contract)
@@ -62,7 +63,7 @@ internal sealed record ViewSingleItemCapture(int Schema, string GameBuild, strin
         if (Schema is not (1 or 2 or 3 or 4)
             || !((GameBuild == ViewSingleItemNativeContract.OctoberGameBuild && Layout == SupportedLayout)
                 || (Schema == 4 && GameBuild == ViewSingleItemNativeContract.NovemberGameBuild && Layout == NovemberLayout)
-                || (Schema == 4 && GameBuild == ViewSingleItemNativeContract.November25GameBuild && Layout == November25Layout)))
+                || (Schema == 4 && GameBuild == ViewSingleItemNativeContract.November25GameBuild && (Layout == November25Layout || Layout == Layout15043))))
             throw UiMessage.Attach(new InvalidDataException(UiLocale.Native("SE828AEBEB7C17892")), UiMessage.Key("SE828AEBEB7C17892"));
         // Schema 1 has no accessory data. Schema 2 distinguishes an unavailable
         // capture (null) from a confirmed empty accessory slot (zero IDs).

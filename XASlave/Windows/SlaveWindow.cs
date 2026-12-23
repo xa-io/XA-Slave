@@ -79,6 +79,7 @@ public partial class SlaveWindow : Window, IDisposable
         CommandsReference,
         SplashScreen,
         PluginBuilder,
+        LazyCrafter,
     }
 
     private enum MenuSection
@@ -106,6 +107,7 @@ public partial class SlaveWindow : Window, IDisposable
     private static readonly (SlaveTask Task, string Label)[] FcItems =
     {
         (SlaveTask.Xagman, "Xagman"),
+        (SlaveTask.LazyCrafter, UiLocale.Native(UiLocale.Key("Lazy Crafter"))),
         (SlaveTask.MonthlyRelogger, UiLocale.Native("S4D398C5A9609297E")),
         (SlaveTask.PrepLogistics, UiLocale.Native("S2AE13753A8D90982")),
         (SlaveTask.AutoAcceptFcInvite, UiLocale.Native("S26AC3F3DFD044284")),
@@ -141,6 +143,7 @@ public partial class SlaveWindow : Window, IDisposable
 
     private SlaveTask? selectedTask;
     private bool debugMenuVisible;
+    internal bool DebugMenuVisible => debugMenuVisible;
     private string debugResult = string.Empty;
     private global::XASlave.Localization.UiMessage? debugResultUiMessage;
     private DateTime debugResultExpiry = DateTime.MinValue;
@@ -971,7 +974,9 @@ public partial class SlaveWindow : Window, IDisposable
             return true;
         }
 
-        if (selectedTask == SlaveTask.DebugCommands)
+        crafterShowSettings = false;
+        crafterShoppingOpen = false;
+        if (selectedTask is SlaveTask.DebugCommands or SlaveTask.LazyCrafter)
             ClearTaskSelection();
 
         message = global::XASlave.Localization.UiMessage.Store(ref replyPresentation, global::XASlave.Localization.UiMessage.Key("S506C365B678AF61F"));
@@ -1492,6 +1497,9 @@ public partial class SlaveWindow : Window, IDisposable
                             case SlaveTask.CheckDuplicatePlots:
                                 DrawCheckDuplicatePlotsTask();
                                 break;
+                            case SlaveTask.LazyCrafter when debugMenuVisible:
+                                DrawLazyCrafter();
+                                break;
                             case SlaveTask.Xagman:
                                 DrawXagmanTask();
                                 break;
@@ -1574,7 +1582,7 @@ public partial class SlaveWindow : Window, IDisposable
     // -----------------------------------------------
     private bool TryGetVisibleTaskLabel(SlaveTask task, string rawLabel, out string visibleLabel)
     {
-        if (task == SlaveTask.DebugCommands && !debugMenuVisible)
+        if (!debugMenuVisible && task is (SlaveTask.DebugCommands or SlaveTask.LazyCrafter))
         {
             visibleLabel = string.Empty;
             return false;

@@ -846,6 +846,7 @@ public partial class SlaveWindow
 
         data.CID = ar.CID;
         data.HighestLevel = ar.HighestLevel;
+        if (ar.JobLevels.Length > 0) data.CrafterLevels = ReadArCrafterLevels(ar.JobLevels);
         data.Gil = ar.Gil;
         data.FcName = ar.FcName;
         if (data.FCID != ar.FCID)
@@ -974,9 +975,9 @@ public partial class SlaveWindow
                         // starts its own read instead of joining this discarded request.
                         FinishXaDatabasePull();
                         finishedOnGameThread = true;
-                        return (ShouldRead: false, Path: string.Empty);
+                        return (ShouldRead: false, Path: string.Empty, Supplies: Array.Empty<uint>());
                     }
-                    return (ShouldRead: true, Path: plugin.IpcClient.GetDbPath());
+                    return (ShouldRead: true, Path: plugin.IpcClient.GetDbPath(), Supplies: ActiveCrafterProfile.Supplies.Keys.ToArray());
                 });
                 if (!pathRequest.ShouldRead)
                     return;
@@ -984,7 +985,7 @@ public partial class SlaveWindow
                 if (string.IsNullOrWhiteSpace(dbPath) || !System.IO.File.Exists(dbPath))
                     throw new System.IO.FileNotFoundException("XA Database file not found.", dbPath);
 
-                var rows = ReadXaDatabaseRows(dbPath, token);
+                var rows = ReadXaDatabaseRows(dbPath, token, pathRequest.Supplies);
                 await Plugin.RunOnGameThread(() =>
                 {
                     try
@@ -1055,17 +1056,18 @@ public partial class SlaveWindow
 
     private static List<XaDatabaseCharacterRow> ReadXaDatabaseRows(
         string dbPath,
-        System.Threading.CancellationToken token)
+        System.Threading.CancellationToken token, uint[] supplies)
     {
         var rows = new List<XaDatabaseCharacterRow>();
         using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbPath};Mode=ReadOnly");
         conn.Open();
-        var fcPointsColumn = HasXaDatabaseFcPointsColumn(conn, token) ? "fc_points" : "NULL";
+        var jobsColumn = HasXaDatabaseColumn(conn, token, "jobs_json") ? "jobs_json" : "NULL";
+        var fcPointsColumn = HasXaDatabaseColumn(conn, token, "fc_points") ? "fc_points" : "NULL";
         using var cmd = conn.CreateCommand();
         cmd.CommandText = $@"
             SELECT content_id, character_name, world, updated_utc,
                    personal_estate, apartment, gil,
-                   highest_job_level AS highest_level,
+                   {jobsColumn} AS jobs_json, highest_job_level AS highest_level,
                    fc_name, fc_id, {fcPointsColumn} AS fc_points, fc_estate, retainer_count,
                    free_company_json, fc_members_json, inventory_summaries_json,
                    snapshot_version, inventory_json, saddlebag_json, crystals_json,
@@ -1086,6 +1088,7 @@ public partial class SlaveWindow
             {
                 CID = ReadDatabaseInt64(reader["content_id"]),
                 HighestLevel = Math.Max(0, ReadDatabaseInt32(reader["highest_level"])),
+                CrafterLevels = ReadSnapshotCrafterLevels(ReadDatabaseString(reader["jobs_json"])),
                 Gil = Math.Max(0, ReadDatabaseInt32(reader["gil"])),
                 FcName = ReadDatabaseString(reader["fc_name"]),
                 FCID = ReadDatabaseInt64(reader["fc_id"]),
@@ -1100,7 +1103,7 @@ public partial class SlaveWindow
             UpdateCharacterFreeCompanyRank(data, ReadDatabaseString(reader["free_company_json"]));
             UpdateCharacterInventorySummary(data, ReadDatabaseString(reader["inventory_summaries_json"]));
             UpdateCharacterItemHoldings(
-                data,
+                data, supplies,
                 Math.Max(0, ReadDatabaseInt32(reader["snapshot_version"])),
                 ReadDatabaseString(reader["inventory_json"]),
                 ReadDatabaseString(reader["saddlebag_json"]),
@@ -1131,6 +1134,13 @@ public partial class SlaveWindow
         {
             if (cfg.ReloggerCharacterInfo.TryGetValue(row.Key, out var existing))
             {
+                row.Data.CrafterLevels ??= existing.CrafterLevels;
+                if (row.Data.CrafterLevels is { } levels && existing.CrafterLevels is { } cached)
+                {
+                    if (levels.BattleLevel == null) (levels.BattleLevel, levels.BattleClass) = (cached.BattleLevel, cached.BattleClass);
+                    if (levels.CraftingLevel == null) (levels.CraftingLevel, levels.CraftingClass) = (cached.CraftingLevel, cached.CraftingClass);
+                    levels.BlacksmithLevel ??= cached.BlacksmithLevel;
+                }
                 row.Data.CurrentWorld = existing.CurrentWorld;
                 row.Data.SubmarineCount = existing.SubmarineCount;
                 row.Data.SubmarineBuilds = existing.SubmarineBuilds ?? new List<string>();
@@ -1159,9 +1169,9 @@ public partial class SlaveWindow
         }
     }
 
-    private static bool HasXaDatabaseFcPointsColumn(
+    private static bool HasXaDatabaseColumn(
         Microsoft.Data.Sqlite.SqliteConnection connection,
-        System.Threading.CancellationToken token)
+        System.Threading.CancellationToken token, string name)
     {
         using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA table_info(xa_characters)";
@@ -1169,7 +1179,7 @@ public partial class SlaveWindow
         while (reader.Read())
         {
             token.ThrowIfCancellationRequested();
-            if (string.Equals(reader.GetString(1), "fc_points", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(reader.GetString(1), name, StringComparison.OrdinalIgnoreCase))
                 return true;
         }
         return false;
@@ -1336,7 +1346,7 @@ public partial class SlaveWindow
     /// older snapshots keep the complete character-item list in items_json.
     /// </summary>
     private static void UpdateCharacterItemHoldings(
-        ReloggerCharacterData data,
+        ReloggerCharacterData data, uint[] supplies,
         int snapshotVersion,
         string inventoryJson,
         string saddlebagJson,
@@ -1347,6 +1357,8 @@ public partial class SlaveWindow
         string listingsJson,
         string retainerItemsJson)
     {
+        data.CrafterSupplyCounts = ReadCrafterSupplyCounts(supplies, snapshotVersion, inventoryJson, crystalsJson, armouryJson, equippedJson, itemsJson);
+        data.CrafterFireShards = data.CrafterSupplyCounts.TryGetValue(2, out var fire) ? fire : null;
         long treasureValue = 0;
         long repairKits = 0;
         long ceruleumTanks = 0;
@@ -1394,6 +1406,46 @@ public partial class SlaveWindow
         data.TreasureValue = treasureValue > int.MaxValue ? int.MaxValue : (int)treasureValue;
         data.MagitekRepairKits = repairKits > int.MaxValue ? int.MaxValue : (int)repairKits;
         data.CeruleumTanks = ceruleumTanks > int.MaxValue ? int.MaxValue : (int)ceruleumTanks;
+    }
+
+    private static Dictionary<uint, int> ReadCrafterSupplyCounts(uint[] requested, int version, string bags, string crystals, string armoury, string equipped, string legacy)
+    {
+        var result = new Dictionary<uint, int>();
+        var personalContainers = ItemCommandsService.PersonalItemContainers.ToArray();
+        foreach (var group in requested.GroupBy(id => id is >= 2 and <= 19))
+        {
+            var counts = group.ToDictionary(id => id, _ => 0);
+            var split = version >= 3 || (group.Key && !string.IsNullOrWhiteSpace(crystals) && crystals.Trim() is not ("[]" or "null"));
+            var sources = split ? (group.Key ? new[] { crystals } : new[] { bags, armoury, equipped }) : new[] { legacy };
+            var hasSource = split;
+            try
+            {
+                foreach (var json in sources)
+                {
+                    using var doc = JsonDocument.Parse(json);
+                    foreach (var entry in doc.RootElement.EnumerateArray())
+                    {
+                        if (!split)
+                        {
+                            if (!entry.TryGetProperty("ContainerType", out var type) || !type.TryGetInt32(out var container)) continue;
+                            var bag = (FFXIVClientStructs.FFXIV.Client.Game.InventoryType)container;
+                            if (group.Key ? bag != FFXIVClientStructs.FFXIV.Client.Game.InventoryType.Crystals
+                                : bag != FFXIVClientStructs.FFXIV.Client.Game.InventoryType.EquippedItems && Array.IndexOf(personalContainers, bag) < 0) continue;
+                            hasSource = true;
+                        }
+                        var id = entry.GetProperty("ItemId").GetUInt32();
+                        if (counts.ContainsKey(id)) counts[id] = checked(counts[id] + entry.GetProperty("Quantity").GetInt32());
+                    }
+                }
+                if (hasSource)
+                    foreach (var pair in counts) result[pair.Key] = pair.Value;
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or OverflowException)
+            {
+                // Leave this source unknown until a readable snapshot arrives.
+            }
+        }
+        return result;
     }
 
     private static int ForEachItemSnapshotEntry(string itemSnapshotJson, Action<uint, int> onEntry)

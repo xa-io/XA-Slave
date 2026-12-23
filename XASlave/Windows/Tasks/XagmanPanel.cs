@@ -3531,21 +3531,29 @@ public partial class SlaveWindow
         }
 
         ImGui.TextDisabled(global::XASlave.Localization.UiLocale.Get("S3B9F6E0AF28BBA41"));
-        using (var imguiScope3169 = ImRaii.Table("XagmanPeersTable", 10,
+        using (var imguiScope3169 = ImRaii.Table("XagmanPeersTable", 17,
             ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable |
-            ImGuiTableFlags.Hideable | ImGuiTableFlags.ContextMenuInBody, ScaledVector(0f, 100f)))
+            ImGuiTableFlags.Hideable | ImGuiTableFlags.ContextMenuInBody | ImGuiTableFlags.ScrollX | ImGuiTableFlags.ScrollY, ScaledVector(0f, 180f)))
         if (imguiScope3169)
         {
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S1405A63E8A78B85C"), ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.NoHide);
+            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S1405A63E8A78B85C"), ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoHide, Scale(205f));
             global::XASlave.Localization.UiNative.TableSetupColumn("#", ImGuiTableColumnFlags.WidthFixed, Scale(55f));
             global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S14736A2EB9F4159F"), ImGuiTableColumnFlags.WidthFixed, Scale(90f));
             global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("SD60DBBA079223254"), ImGuiTableColumnFlags.WidthFixed, Scale(70f));
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S920E413C7D411B61"), ImGuiTableColumnFlags.WidthFixed, Scale(110f));
+            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S920E413C7D411B61"), ImGuiTableColumnFlags.WidthFixed, Scale(155f));
             global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S78AE647DC5544D22"), ImGuiTableColumnFlags.WidthFixed, Scale(90f));
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S15B61974B2707A7B"), ImGuiTableColumnFlags.WidthStretch);
+            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S15B61974B2707A7B"), ImGuiTableColumnFlags.WidthFixed, Scale(170f));
             global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S3B2FE03E36893916"), ImGuiTableColumnFlags.WidthFixed, Scale(50f));
-            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S29035E784F9305C0"), ImGuiTableColumnFlags.WidthStretch);
+            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S29035E784F9305C0"), ImGuiTableColumnFlags.WidthFixed, Scale(170f));
             global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S8894CF30AED05A78"), ImGuiTableColumnFlags.WidthFixed, Scale(90f));
+            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("SD3A008EF1335692D"), ImGuiTableColumnFlags.WidthFixed, Scale(80f));
+            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S145067574B593EB0"), ImGuiTableColumnFlags.WidthFixed, Scale(100f));
+            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S6A2684DD2C3FC6C5"), ImGuiTableColumnFlags.WidthFixed, Scale(130f));
+            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S4750D0A12E03A1BE"), ImGuiTableColumnFlags.WidthFixed, Scale(105f));
+            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S331551B0DE4157C9"), ImGuiTableColumnFlags.WidthFixed, Scale(90f));
+            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("SEDAF98D343C7AA10"), ImGuiTableColumnFlags.WidthFixed, Scale(120f));
+            global::XASlave.Localization.UiNative.TableSetupColumn(global::XASlave.Localization.UiLocale.Native("S190CA79F9BB6D292"), ImGuiTableColumnFlags.WidthFixed, Scale(125f));
+            ImGui.TableSetupScrollFreeze(1, 1);
             global::XASlave.Localization.UiNative.TableHeadersRow();
             foreach (var peer in peers.OrderBy(peer => peer.CharacterName, StringComparer.OrdinalIgnoreCase).ThenBy(peer => peer.ProcessId))
             {
@@ -3559,7 +3567,15 @@ public partial class SlaveWindow
                 ImGui.TableNextColumn();
                 ImGui.TextDisabled(GetXagmanPeerCollectionFirstPreferenceText(peer));
                 ImGui.TableNextColumn();
-                ImGui.TextDisabled(peer.Status.ToString());
+                var live = FreshXagmanLiveTrade(peer);
+                var recovering = live != null && (!string.IsNullOrEmpty(live.StopRequest) || !string.IsNullOrEmpty(live.ReadyRequest));
+                var status = !IsXagmanPeerFresh(peer) || (peer.LiveTrade != null && live == null)
+                    ? global::XASlave.Localization.UiLocale.Get("SCA184496974204A0")
+                    : recovering ? global::XASlave.Localization.UiLocale.Get("SCFBD7D86CBDFC3F0") : peer.Status.ToString();
+                if (live is { Retries: > 0 }) status += $" ({live.Retries}/3)";
+                ImGui.TextDisabled(status);
+                if (ImGui.IsItemHovered() && IsXagmanPeerFresh(peer) && !string.IsNullOrWhiteSpace(peer.StatusText))
+                    ImGui.SetTooltip(peer.StatusText);
                 ImGui.TableNextColumn();
                 ImGui.TextDisabled(peer.CurrentWorld);
                 ImGui.TableNextColumn();
@@ -3570,6 +3586,27 @@ public partial class SlaveWindow
                 ImGui.TextDisabled(((string.IsNullOrWhiteSpace(peer.ActiveTradePartner) ? global::XASlave.Localization.UiMessage.Key("S3973E022E93220F9") : global::XASlave.Localization.UiMessage.Raw(peer.ActiveTradePartner))).Display);
                 ImGui.TableNextColumn();
                 ImGui.TextDisabled(((peer.LastSeenUtc == DateTime.MinValue ? global::XASlave.Localization.UiMessage.Key("S3973E022E93220F9") : global::XASlave.Localization.UiMessage.Raw(peer.LastSeenUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture)))).Display);
+                ImGui.TableNextColumn();
+                ImGui.TextDisabled(live == null ? "-" : WorldData.GetByName(peer.CurrentWorld)?.Region ?? "-");
+                ImGui.TableNextColumn();
+                ImGui.TextDisabled(live is { Slots: >= 0 } ? live.Slots.ToString() : "-");
+                ImGui.TableNextColumn();
+                ImGui.TextDisabled(live is { GilRoom: >= 0 } ? live.GilRoom.ToString("N0") : "-");
+                ImGui.TableNextColumn();
+                ImGui.TextDisabled(live?.Busy switch
+                {
+                    true => global::XASlave.Localization.UiLocale.Get("S92340695899BD2D8"),
+                    false => global::XASlave.Localization.UiLocale.Get("SAB0171CA0494D441"),
+                    _ => "-",
+                });
+                ImGui.TableNextColumn();
+                ImGui.TextDisabled(live is { Pending: >= 0 } ? live.Pending.ToString() : "-");
+                ImGui.TableNextColumn();
+                ImGui.TextDisabled(live == null ? "-" : live.Open ? global::XASlave.Localization.UiLocale.Get("SED077F3D8125D60D")
+                    : global::XASlave.Localization.UiLocale.Get("SC21EAD0614E7E1B7"));
+                ImGui.TableNextColumn();
+                ImGui.TextDisabled(live != null && live.ProgressUtc != DateTime.MinValue
+                    ? live.ProgressUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture) : "-");
             }
 
         }
@@ -5861,6 +5898,7 @@ public partial class SlaveWindow
         xagmanSkipFcReturnAfterFailureCharacter = string.Empty;
         ResetXagmanTravelFailureMonitor();
         plugin.TaskRunner.AddLog($"Xagman: starting Tony run with {selected.Count} selected character(s).");
+        BeginXagmanProjectionLog();
         foreach (var regionGroup in selected.GroupBy(entry => GetXagmanRegionOfChar(entry.CharacterNameWorld)))
         {
             var regionLabel = string.IsNullOrWhiteSpace(regionGroup.Key) ? "unknown" : regionGroup.Key;
@@ -6564,6 +6602,7 @@ public partial class SlaveWindow
 
     private void StopXagmanTask(bool closeMiniOnSuccess = false, bool refreshCompletionDatabase = false)
     {
+        EndXagmanProjectionLog("stopped");
         InvalidateXagmanMiniClose();
         MarkXagmanOnhLocalTradeCleanup();
         CancelXagmanTradeBatch();
@@ -6653,6 +6692,7 @@ public partial class SlaveWindow
 
     private void FinalizeXagmanLocalShutdown(string reason, bool disconnectBeforeStop = false, bool closeMiniOnSuccess = false)
     {
+        EndXagmanProjectionLog(reason);
         if (disconnectBeforeStop)
             DisconnectXagmanPeerService();
         StopXagmanTask(closeMiniOnSuccess);
@@ -6754,6 +6794,7 @@ public partial class SlaveWindow
         xagmanTonyRunList = xagmanTonyRunList
             .Where(key => !key.Equals(characterNameWorld, StringComparison.OrdinalIgnoreCase))
             .ToList();
+        if (wasPresent) InvalidateXagmanTradeCapacityForecast();
         if (wasPresent)
             xagmanTonyCompletedCharacters = Math.Min(GetXagmanLocalTonyTotalCharacters(), xagmanTonyCompletedCharacters + 1);
         xagmanCurrentTonyIndex = xagmanTonyRunList.Count > 0 ? 0 : -1;
@@ -7663,6 +7704,13 @@ public partial class SlaveWindow
             {
                 if (TryPollXagmanTradeTimeoutSettlement(out var settledComplete)) return settledComplete;
                 var capacitySenderActive = IsXagmanTradeCapacitySenderActive();
+                // A coordinated window close can surface as a game cancellation before the
+                // next framework tick. Let this exact request consume it before legacy retries.
+                if (capacitySenderActive)
+                {
+                    UpdateXagmanTradeRestartReceiver();
+                    if (xagmanCapacityResponse is { RecoveryStopped: true }) return false;
+                }
                 var failureKind = GetXagmanTradeFailureKind(out var matchedText);
                 if (failureKind != XagmanTradeFailureKind.None
                     && !(capacitySenderActive && IsXagmanInventoryCapacityFailure(matchedText)))
@@ -11054,6 +11102,8 @@ public partial class SlaveWindow
             UpdatePriorityTaskExternalStatus();
             return;
         }
+        if (xagmanRunning && !plugin.Configuration.XagmanOutsideNetworkHelper)
+            UpdateXagmanTradeRestartReceiver();
         var totalStopwatch = Stopwatch.StartNew();
         if (!string.IsNullOrWhiteSpace(xagmanExpectedTravelLogoutContext)
             && IsXagmanExpectedTravelLogoutWindowActive()
@@ -11934,6 +11984,7 @@ public partial class SlaveWindow
                 var ownerWorkComplete = tradeComplete && HasVerifiedXagmanOwnerResults();
                 var fullySuccessful = !completedWithWarnings && !capacityCompletion && ownerWorkComplete
                     && fcReturnComplete && !peerCompletionDeliveryFailed;
+                EndXagmanProjectionLog(fullySuccessful ? "completed" : "completion with outstanding work or warnings");
                 FinalizeXagmanLocalShutdown("Tony completion", disconnectBeforeStop: true, closeMiniOnSuccess: fullySuccessful);
             },
             onLog: message => Plugin.Log.Information($"[TaskLogs] {message}"),
@@ -13537,6 +13588,7 @@ public partial class SlaveWindow
 
         try
         {
+            var supplyRoute = GetXagmanPublishedSupplyRoute(out var transitionRegion, out var remainingRegions);
             var presence = new XagmanPeerPresence
             {
                 InstanceId = plugin.InstanceId,
@@ -13657,13 +13709,17 @@ public partial class SlaveWindow
                 }).ToList(),
                 SupplyDeferredOwner = xagmanDeferredOwnerCharacter,
                 SupplyDeferredOwnerInstanceId = xagmanDeferredOwnerInstanceId,
-                SupplyPendingDataCenters = GetXagmanSupplyPendingDataCenters(),
+                SupplyPendingDataCenters = supplyRoute,
+                SupplyTransitionRegion = transitionRegion,
+                SupplyRemainingRegions = remainingRegions,
                 Eta = xagmanPublishedEta,
                 GreenValueSnapshot = greenValueSnapshot,
                 TradeCapacityForecast = GetXagmanLocalTradeCapacityForecastForPresence(),
             };
             ApplyXagmanNetworkPresence(presence);
             ApplyXagmanTradeCapacityPresence(presence);
+            if (!awaitingBusyAdmission && xagmanRunning && presence.IsLoggedIn)
+                presence.LiveTrade = CaptureXagmanLiveTrade(presence);
             plugin.XagmanPeers.PublishPresence(presence);
             xagmanLastPresencePublishUtc = DateTime.UtcNow;
         }
@@ -16751,6 +16807,7 @@ public partial class SlaveWindow
         xagmanStatus = XagmanStatus.Error;
         xagmanStatusText = global::XASlave.Localization.UiMessage.Store(ref xagmanStatusTextUiMessage, global::XASlave.Localization.UiMessage.Concat(global::XASlave.Localization.UiMessage.Format("SFF8FA889648BFA8F", xagmanActiveCharacter), ((plugin.Configuration.XagmanAutoReturnToFc ? global::XASlave.Localization.UiMessage.Key("S4D31AFBE602B996C") : global::XASlave.Localization.UiMessage.Key("S8728B6DFFDCFB854")))));
         MarkXagmanTonyConsumed(xagmanActiveCharacter);
+        EndXagmanProjectionLog("last Tony capacity exhausted");
         plugin.TaskRunner.AddLog($"{fallbackContext} {xagmanStatusText}");
         if (!TrySetXagmanDropboxAutoAcceptOrStop(false, global::XASlave.Localization.UiMessage.Key("S50E9D7E3CB571903")))
             return;

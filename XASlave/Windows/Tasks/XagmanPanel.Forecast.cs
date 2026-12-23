@@ -87,6 +87,7 @@ public partial class SlaveWindow
     private sealed class XagmanForecastInventorySnapshot
     {
         public bool IsKnown { get; set; }
+        public bool OlderSnapshot { get; set; }
         public int FreeSlots { get; set; }
         public long Gil { get; set; }
         public Dictionary<XagmanForecastItemKey, List<int>> Stacks { get; } = new();
@@ -228,7 +229,7 @@ public partial class SlaveWindow
         public int UnknownTonyCount { get; set; }
         public int UnknownOwnerCount { get; set; }
         public long KnownFreeSlots { get; set; }
-        public long RequiredCollectionSlots { get; set; }
+        public XagmanRotationProjection Rotation { get; set; } = new();
         public int CollectionItemTypeCount { get; set; }
         public XagmanCollectionCapacityView? CollectionCapacity { get; set; }
         public List<XagmanRegionalCollectionCapacityView> FixedWorldRegionCapacities { get; init; } = new();
@@ -261,7 +262,7 @@ public partial class SlaveWindow
         public int StackSize { get; init; }
         public long IncomingToTonyQuantity { get; init; }
         public long PartialStackHeadroom { get; init; }
-        public long RequiredCollectionSlots { get; init; }
+        public long RequiredCollectionSlots { get; set; }
         public long NeededFromTonyQuantity { get; init; }
         public long TonyStockQuantity { get; init; }
         public long SupplyShortageQuantity { get; init; }
@@ -414,11 +415,7 @@ public partial class SlaveWindow
         // Completion, skip, and failure state can change immediately before a presence publish. Keep
         // the published owner set aligned with the still-pending run plan instead of waiting for the
         // normal forecast refresh interval.
-        var expectedOwnerKeys = GetXagmanForecastOwnerKeys()
-            .Where(key => !string.IsNullOrWhiteSpace(key))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var expectedOwnerKeys = OrderedXagmanForecastOwners();
         var publishedOwnerKeys = xagmanLocalTradeCapacityForecast?.SelectedOwnerKeys ?? new List<string>();
         if (xagmanLocalTradeCapacityForecast == null
             || xagmanLocalTradeCapacityForecast.SelectedOwnerCount != expectedOwnerKeys.Count
@@ -450,17 +447,6 @@ public partial class SlaveWindow
         xagmanTradeCapacityNextRefreshUtc = now.AddSeconds(XagmanTradeCapacityRefreshSeconds);
         var cfg = plugin.Configuration;
         var role = xagmanRunning ? xagmanActiveRole : cfg.XagmanRole;
-        if (role == XagmanRole.Tony
-            && IsXagmanCollectionFirstCollectionPhase()
-            && xagmanPriorityTradeCapacityBaseline != null)
-        {
-            xagmanTradeCapacityDirty = false;
-            xagmanTradeCapacityNextRefreshUtc = now.AddSeconds(XagmanTradeCapacityRefreshSeconds);
-            xagmanLocalTradeCapacityForecast = null;
-            xagmanOwnerForecastView = null;
-            xagmanTradeCapacityView = xagmanPriorityTradeCapacityBaseline;
-            return;
-        }
         if (role != XagmanRole.FranchiseOwner
             && (cfg.XagmanOutsideNetworkHelper || !plugin.XagmanPeers.IsConnected))
         {
@@ -474,7 +460,10 @@ public partial class SlaveWindow
         try
         {
             var ownerPeers = role == XagmanRole.Tony
-                ? plugin.XagmanPeers.Peers.Where(peer => peer.Role == XagmanRole.FranchiseOwner).ToList()
+                ? plugin.XagmanPeers.Peers.Where(peer => peer.Role == XagmanRole.FranchiseOwner)
+                    .OrderByDescending(peer => peer.InstanceId == xagmanActiveTradePartnerInstanceId)
+                    .ThenBy(peer => peer.QueueNumber > 0 ? peer.QueueNumber : int.MaxValue)
+                    .ThenBy(peer => peer.InstanceId, StringComparer.Ordinal).ToList()
                 : new List<XagmanPeerPresence>();
             var inputKey = GetXagmanTradeCapacityInputKey(now, role, ownerPeers);
             var sourceKey = GetXagmanTradeCapacityInventorySourceKey(role);
@@ -520,8 +509,12 @@ public partial class SlaveWindow
                 {
                     var changed = xagmanTradeCapacityRefreshState.Commit(inputKey,
                         XagmanForecastRefreshState.SemanticKey(view), now);
-                    if (changed)
+                    if (changed || xagmanRunning)
                         xagmanTradeCapacityView = view;
+                    if (xagmanRunning) LogXagmanProjection(view);
+                    // Collection-first selection was frozen at startup. Only refresh the advisory display.
+                    if (IsXagmanCollectionFirstCollectionPhase() && xagmanPriorityTradeCapacityBaseline != null)
+                        return;
                     xagmanLocalTradeCapacityForecast = null;
                     xagmanOwnerForecastView = null;
                     UpdateXagmanTonyForecastSelection(now);
@@ -550,11 +543,7 @@ public partial class SlaveWindow
         DateTime now,
         out XagmanOwnerForecastView ownerForecastView)
     {
-        var selectedOwners = GetXagmanForecastOwnerKeys()
-            .Where(key => !string.IsNullOrWhiteSpace(key))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var selectedOwners = OrderedXagmanForecastOwners();
         var configuredItems = plugin.Configuration.XagmanItems.ToList();
         var definitions = BuildXagmanForecastItemDefinitions(configuredItems);
         var definitionByKey = definitions.ToDictionary(definition => definition.Key);
@@ -568,10 +557,17 @@ public partial class SlaveWindow
         var snapshots = BuildXagmanForecastInventorySnapshots(selectedOwners, definitions);
         var rows = new Dictionary<XagmanForecastAggregateKey, XagmanTradeCapacityForecastItem>();
         var knownOwners = 0;
-
+        var configuredOrder = definitions.Select((item, index) => (item.Key, index))
+            .ToDictionary(pair => pair.Key, pair => pair.index);
+        var visits = new List<(int Owner, XagmanTradeCapacityForecastItem Row, long Give, long Take)>();
+        var visitIndex = -1;
+        var planUncertain = snapshots.Values.Any(s => s.OlderSnapshot);
         foreach (var owner in selectedOwners)
         {
             snapshots.TryGetValue(owner, out var snapshot);
+            visitIndex++;
+            var adjusted = new Dictionary<XagmanTradeCapacityForecastItem, long>();
+            var prior = new List<(XagmanTradeCapacityForecastItem Row, long Give, long Take)>();
             var reconciledPartial = IsXagmanSupplyCycleActive() ? xagmanPartialOwners.GetValueOrDefault(owner) : null;
             var inventoryKnown = snapshot?.IsKnown == true || reconciledPartial != null;
             var effectiveItems = ResolveXagmanItemsForOwner(
@@ -588,7 +584,7 @@ public partial class SlaveWindow
             if (skippedUnknownConditionalGroup)
                 ownerKeys.UnionWith(conditionalKeys);
 
-            foreach (var itemKey in ownerKeys)
+            foreach (var itemKey in ownerKeys.OrderBy(key => configuredOrder.GetValueOrDefault(key, int.MaxValue)))
             {
                 var definition = definitionByKey[itemKey];
                 var aggregateKey = new XagmanForecastAggregateKey(groupKey, itemKey);
@@ -604,6 +600,7 @@ public partial class SlaveWindow
                     };
                     rows[aggregateKey] = row;
                 }
+                prior.Add((row, row.IncomingToTonyQuantity, row.NeededFromTonyQuantity));
 
                 if (!effectiveItems.TryGetValue(itemKey, out var effectiveItem))
                 {
@@ -651,15 +648,27 @@ public partial class SlaveWindow
                 switch (effectiveItem.Mode)
                 {
                     case XagmanItemMode.Give:
-                        row.IncomingToTonyQuantity += effectiveItem.Quantity <= 0
-                            ? currentQuantity
-                            : Math.Min(currentQuantity, targetQuantity);
+                        // Read the run ledger without changing it or establishing a goal from a database snapshot.
+                        var giveLimit = effectiveItem.Quantity <= 0 ? currentQuantity : Math.Min(currentQuantity, targetQuantity);
+                        row.IncomingToTonyQuantity += giveLimit;
+                        if (xagmanRunning && effectiveItem.Quantity > 0 && xagmanFiniteGiveGoals.TryGetValue(
+                            GetXagmanFiniteTakeGoalKey(owner, itemKey.ItemId, itemKey.IsHq), out var giveGoal))
+                        {
+                            var moved = IsXagmanCurrentLocalCharacter(owner)
+                                ? Math.Max(0L, giveGoal.LastObservedQuantity - currentQuantity) : 0L;
+                            adjusted[row] = Math.Min(giveLimit, Math.Max(0L, giveGoal.RemainingQuantity - moved));
+                        }
                         break;
                     case XagmanItemMode.Take:
                         if (effectiveItem.Quantity <= 0)
                             row.AllAvailableRequestCount++;
                         else
+                        {
                             row.NeededFromTonyQuantity += targetQuantity;
+                            if (xagmanRunning && xagmanFiniteTakeGoals.TryGetValue(
+                                GetXagmanFiniteTakeGoalKey(owner, itemKey.ItemId, itemKey.IsHq), out var goal))
+                                adjusted[row] = Math.Max(0L, goal.TargetQuantity - currentQuantity);
+                        }
                         break;
                     case XagmanItemMode.Balance:
                         if (currentQuantity > targetQuantity)
@@ -670,6 +679,27 @@ public partial class SlaveWindow
                     case XagmanItemMode.TopUp:
                         row.NeededFromTonyQuantity += Math.Max(0L, targetQuantity - currentQuantity);
                         break;
+                }
+            }
+            foreach (var (item, beforeGive, beforeTake) in prior)
+            {
+                var give = item.IncomingToTonyQuantity - beforeGive;
+                var take = item.NeededFromTonyQuantity - beforeTake;
+                if (adjusted.TryGetValue(item, out var remaining))
+                {
+                    if (take > 0) take = remaining;
+                    else give = remaining;
+                }
+                if (xagmanRunning && (IsXagmanCollectionFirstRestockPhase() || xagmanOwnerCollectionCompletedKeys.Contains(owner)))
+                    give = 0;
+                var totalGive = (item.RemainingGive ?? beforeGive) + give;
+                var totalTake = (item.RemainingTake ?? beforeTake) + take;
+                item.RemainingGive = totalGive == item.IncomingToTonyQuantity ? null : totalGive;
+                item.RemainingTake = totalTake == item.NeededFromTonyQuantity ? null : totalTake;
+                if (give > 0 || take > 0)
+                {
+                    if (visits.Count < 2048) visits.Add((visitIndex, item, give, take));
+                    else planUncertain = true;
                 }
             }
         }
@@ -683,6 +713,13 @@ public partial class SlaveWindow
             .ToList();
         var isTruncated = selectedOwners.Count > XagmanTradeCapacityMaxPublishedOwnerKeys
             || orderedRows.Count > XagmanTradeCapacityMaxPublishedItemRows;
+        var visitPlan = string.Empty;
+        if (!isTruncated && visits.Count < 2048)
+        {
+            var indices = orderedRows.Select((row, index) => (row, index)).ToDictionary(pair => pair.row, pair => pair.index);
+            var encoded = string.Join(";", visits.Select(v => FormattableString.Invariant($"{v.Owner},{indices[v.Row]},{v.Give},{v.Take}")));
+            if (encoded.Length <= 12000) visitPlan = "1;" + encoded;
+        }
         ownerForecastView = BuildXagmanOwnerForecastView(
             now,
             selectedOwners,
@@ -694,6 +731,8 @@ public partial class SlaveWindow
         {
             GeneratedAtUtc = now,
             Revision = now.Ticks.ToString(CultureInfo.InvariantCulture),
+            VisitPlan = visitPlan,
+            VisitPlanUncertain = planUncertain,
             SelectedOwnerCount = selectedOwners.Count,
             KnownOwnerCount = knownOwners,
             UnknownOwnerCount = selectedOwners.Count - knownOwners,
@@ -708,6 +747,17 @@ public partial class SlaveWindow
         };
     }
 
+    private List<string> OrderedXagmanForecastOwners()
+    {
+        var keys = GetXagmanForecastOwnerKeys().Where(key => !string.IsNullOrWhiteSpace(key))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (!xagmanRunning)
+            return keys.OrderBy(key => WorldData.GetSweepOrdinalForWorld(GetWorldFromKey(key)))
+                .ThenBy(key => key, StringComparer.OrdinalIgnoreCase).ToList();
+        var pending = keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return xagmanOwnerRunList.Concat(keys).Where(pending.Remove).ToList();
+    }
+
     private IReadOnlyList<string> GetXagmanForecastOwnerKeys()
     {
         if (xagmanRunning
@@ -715,7 +765,8 @@ public partial class SlaveWindow
             && IsXagmanCollectionFirstCollectionPhase()
             && xagmanCollectionFirstOwnerFullPlan.Count > 0)
         {
-            return xagmanCollectionFirstOwnerFullPlan.ToList();
+            return xagmanCollectionFirstOwnerFullPlan.Where(key => !xagmanSkippedCharacters.Contains(key)
+                && !plugin.TaskRunner.FailedCharacters.Contains(key)).ToList();
         }
         if (xagmanRunning
             && xagmanActiveRole == XagmanRole.FranchiseOwner
@@ -1022,6 +1073,9 @@ public partial class SlaveWindow
             .Where(peer => IsXagmanTradeCapacityPeerFresh(peer, now))
             .ToList();
         var missingForecastPeerCount = liveOwnerPeers.Count(peer => peer.TradeCapacityForecast == null);
+        if (xagmanRunning)
+            missingForecastPeerCount += GetXagmanExpectedParticipatingOwners().Count(id =>
+                !IsXagmanOwnerClientCompleted(id) && !allOwnerPeers.Any(peer => peer.InstanceId == id));
         var staleForecastPeerCount = liveOwnerPeers.Count(peer => peer.TradeCapacityForecast != null
             && !IsXagmanTradeCapacityForecastFresh(peer.TradeCapacityForecast, now));
         var forecasts = liveOwnerPeers
@@ -1070,10 +1124,10 @@ public partial class SlaveWindow
                 }
                 row.IncomingToTonyQuantity = SaturatingXagmanCapacityAdd(
                     row.IncomingToTonyQuantity,
-                    source.IncomingToTonyQuantity);
+                    source.RemainingGive ?? source.IncomingToTonyQuantity);
                 row.NeededFromTonyQuantity = SaturatingXagmanCapacityAdd(
                     row.NeededFromTonyQuantity,
-                    source.NeededFromTonyQuantity);
+                    source.RemainingTake ?? source.NeededFromTonyQuantity);
                 row.AllAvailableRequestCount = SaturatingXagmanCountAdd(
                     row.AllAvailableRequestCount,
                     source.AllAvailableRequestCount);
@@ -1100,7 +1154,10 @@ public partial class SlaveWindow
                 };
             })
             .ToList();
-        var tonyKeys = selectedTonys.Select(entry => entry.CharacterNameWorld).ToList();
+        var tonyKeys = xagmanRunning && xagmanTonyRunPlan.Count > 0
+            ? xagmanTonyRunList.Where(key => !plugin.TaskRunner.FailedCharacters.Contains(key))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+            : selectedTonys.Select(entry => entry.CharacterNameWorld).ToList();
         var tonySnapshots = BuildXagmanForecastInventorySnapshots(tonyKeys, definitions);
         var groupOwnerCounts = forecasts
             .SelectMany(forecast => forecast.SelectedOwnerKeys ?? new List<string>())
@@ -1113,25 +1170,24 @@ public partial class SlaveWindow
             .OrderBy(GetXagmanForecastGroupSortIndex)
             .ThenBy(key => key, StringComparer.OrdinalIgnoreCase)
             .ToList();
+        var priority = (IsXagmanCollectionFirstRunActive()
+                    || (liveOwnerPeers.Count > 0
+                        && liveOwnerPeers.All(peer =>
+                            peer.CoordinationProtocolRevision == XagmanCollectionFirstCoordinationProtocolRevision
+                            && peer.CollectionFirstRequested
+                            && peer.HasConditionalItemPolicies)))
+                && !IsXagmanCollectionFirstRestockPhase();
         var groups = new List<XagmanTradeCapacityViewGroup>();
 
         foreach (var groupKey in groupKeys)
         {
-            var groupTonyKeys = selectedTonys
-                .Where(entry => !serverMatching
-                    || NormalizeXagmanForecastRegion(GetXagmanRegionOfChar(entry.CharacterNameWorld))
-                        .Equals(groupKey, StringComparison.OrdinalIgnoreCase))
-                .Select(entry => entry.CharacterNameWorld)
-                .ToList();
-            if (serverMatching)
-            {
-                // Match the Tony run-plan ordering: stay inside this region, then follow the
-                // configured sweep ordinal and use the character key as the stable tie-breaker.
-                groupTonyKeys = groupTonyKeys
-                    .OrderBy(key => WorldData.GetSweepOrdinalForWorld(GetWorldFromKey(key)))
-                    .ThenBy(key => key, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-            }
+            var groupTonyKeys = tonyKeys.Where(key => !serverMatching
+                || NormalizeXagmanForecastRegion(GetXagmanRegionOfChar(key)).Equals(groupKey, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (serverMatching && !xagmanRunning)
+                groupTonyKeys = groupTonyKeys.OrderBy(key => WorldData.GetSweepOrdinalForWorld(GetWorldFromKey(key)))
+                    .ThenBy(key => key, StringComparer.OrdinalIgnoreCase).ToList();
+            if (xagmanRunning)
+                groupTonyKeys = groupTonyKeys.OrderByDescending(key => key.Equals(xagmanActiveCharacter, StringComparison.OrdinalIgnoreCase)).ToList();
             var knownTonySnapshots = groupTonyKeys
                 .Where(key => tonySnapshots.TryGetValue(key, out var snapshot) && snapshot.IsKnown)
                 .Select(key => tonySnapshots[key])
@@ -1154,19 +1210,17 @@ public partial class SlaveWindow
                 UnknownOwnerCount = sourceRows.Count == 0 ? 0 : sourceRows.Max(row => Math.Max(0, row.UnknownOwnerCount)),
             };
 
+            var frozenSupply = priority ? xagmanPriorityTradeCapacityBaseline?.Groups
+                .FirstOrDefault(g => g.GroupKey == groupKey)?.Items
+                .ToDictionary(item => new XagmanForecastItemKey(item.ItemId, item.IsHq)) : null;
             foreach (var source in sourceRows)
             {
                 var key = new XagmanForecastItemKey(source.ItemId, source.IsHq);
                 var isGil = IsXagmanGilItem(source.ItemId);
-                var isElementalCrystal = IsXagmanElementalCrystalItem(source.ItemId);
                 var stackSize = isGil ? 0 : GetXagmanForecastStackSize(source.ItemId, source.StackSize);
                 var partialHeadroom = isGil
                     ? 0L
                     : knownTonySnapshots.Sum(snapshot => snapshot.GetPartialStackHeadroom(key, stackSize));
-                var incomingAfterPartials = Math.Max(0L, source.IncomingToTonyQuantity - partialHeadroom);
-                var requiredSlots = isGil || isElementalCrystal || incomingAfterPartials <= 0
-                    ? 0L
-                    : ((incomingAfterPartials - 1L) / stackSize) + 1L;
                 var tonyStock = isGil
                     ? knownTonySnapshots.Sum(snapshot => Math.Max(0L, snapshot.Gil - GetXagmanTonyGilMinimum()))
                     : knownTonySnapshots.Sum(snapshot => snapshot.GetQuantity(key));
@@ -1177,6 +1231,11 @@ public partial class SlaveWindow
                 var projectedSupplyShortageAfterCollection = Math.Max(
                     0L,
                     source.NeededFromTonyQuantity - projectedTonyStockAfterCollection);
+                if (frozenSupply != null && frozenSupply.TryGetValue(key, out var frozenItem))
+                {
+                    projectedTonyStockAfterCollection = frozenItem.ProjectedTonyStockAfterCollection;
+                    projectedSupplyShortageAfterCollection = frozenItem.ProjectedSupplyShortageAfterCollection;
+                }
                 var viewItem = new XagmanTradeCapacityViewItem
                 {
                     ItemId = source.ItemId,
@@ -1185,7 +1244,6 @@ public partial class SlaveWindow
                     StackSize = stackSize,
                     IncomingToTonyQuantity = Math.Max(0L, source.IncomingToTonyQuantity),
                     PartialStackHeadroom = partialHeadroom,
-                    RequiredCollectionSlots = requiredSlots,
                     NeededFromTonyQuantity = Math.Max(0L, source.NeededFromTonyQuantity),
                     TonyStockQuantity = tonyStock,
                     SupplyShortageQuantity = supplyShortage,
@@ -1195,9 +1253,6 @@ public partial class SlaveWindow
                     UnknownOwnerCount = Math.Max(0, source.UnknownOwnerCount),
                 };
                 group.Items.Add(viewItem);
-                group.RequiredCollectionSlots = SaturatingXagmanCapacityAdd(
-                    group.RequiredCollectionSlots,
-                    requiredSlots);
                 group.SupplyShortageUnits = SaturatingXagmanCapacityAdd(
                     group.SupplyShortageUnits,
                     supplyShortage);
@@ -1254,6 +1309,13 @@ public partial class SlaveWindow
                     });
                 }
             }
+            group.Rotation = ProjectXagmanRotation(group, groupTonyKeys, tonySnapshots, forecasts, priority);
+            if (liveOwnerPeers.Any(peer => (peer.LastSeenUtc - now).TotalSeconds > 5
+                || (peer.TradeCapacityForecast is { } reported && (reported.GeneratedAtUtc - now).TotalSeconds > 5)))
+                group.Rotation.Missing = true;
+            if (liveOwnerPeers.Any(peer => peer.Status == XagmanStatus.Trading
+                || peer.LiveTrade is { Open: true } or { Busy: true } || peer.RecoverySuspended))
+                group.Rotation.Uncertain = true;
             groups.Add(group);
         }
 
@@ -1279,15 +1341,9 @@ public partial class SlaveWindow
             SelectedOwnerCount = forecasts.Sum(forecast => Math.Max(0, forecast.SelectedOwnerCount)),
             KnownOwnerCount = forecasts.Sum(forecast => Math.Max(0, forecast.KnownOwnerCount)),
             UnknownOwnerCount = forecasts.Sum(forecast => Math.Max(0, forecast.UnknownOwnerCount)),
-            SelectedTonyCount = selectedTonys.Count,
+            SelectedTonyCount = tonyKeys.Count,
             OverallCollectionItemTypeCount = overallCollectionItemKeys.Count,
-            ShowCollectionFirstProjection = (IsXagmanCollectionFirstRunActive()
-                    || (liveOwnerPeers.Count > 0
-                        && liveOwnerPeers.All(peer =>
-                            peer.CoordinationProtocolRevision == XagmanCollectionFirstCoordinationProtocolRevision
-                            && peer.CollectionFirstRequested
-                            && peer.HasConditionalItemPolicies)))
-                && !IsXagmanCollectionFirstRestockPhase(),
+            ShowCollectionFirstProjection = priority,
             OverallCollectionCapacity = overallCollectionCapacity,
             DuplicateOwnerKeys = duplicateOwnerKeys,
             Groups = groups,
@@ -1505,6 +1561,8 @@ public partial class SlaveWindow
                 && IsXagmanTradeCapacityInventorySnapshotFresh(info, DateTime.UtcNow))
             {
                 snapshot.IsKnown = true;
+                var age = DateTime.UtcNow - info.XaDatabaseSnapshotUpdatedUtc;
+                snapshot.OlderSnapshot = age.TotalHours > 24;
                 snapshot.FreeSlots = Math.Max(0, info.MainInventoryFreeSlots);
                 snapshot.Gil = Math.Max(0, info.Gil);
                 remoteKeys.Add(characterKey);
@@ -1811,7 +1869,7 @@ public partial class SlaveWindow
         if (info.XaDatabaseSnapshotUpdatedUtc <= DateTime.MinValue)
             return false;
         var ageDays = (now - info.XaDatabaseSnapshotUpdatedUtc).TotalDays;
-        return ageDays >= -1.0 && ageDays <= XagmanTradeCapacityInventoryMaxAgeDays;
+        return ageDays >= -5.0 / 1440 && ageDays <= XagmanTradeCapacityInventoryMaxAgeDays;
     }
 
     private int GetXagmanForecastStackSize(uint itemId, int fallback = 1)
@@ -2239,7 +2297,7 @@ public partial class SlaveWindow
         DrawXagmanIgnoreGilShortfalls(cfg);
 
         var view = xagmanTradeCapacityView;
-        if (view == null)
+        if (view == null || !IsXagmanTradeCapacityViewCurrent(DateTime.UtcNow))
         {
             ImGui.TextDisabled(global::XASlave.Localization.UiLocale.Get("SB1D238D525213987"));
             return;
@@ -2248,6 +2306,7 @@ public partial class SlaveWindow
         ImGui.TextDisabled(
             global::XASlave.Localization.UiLocale.FormatKey("SC705F6BB882BACFC", view.ConnectedOwnerPeerCount, view.SelectedOwnerCount, view.SelectedTonyCount, view.GeneratedAtUtc.ToLocalTime()));
         DrawXagmanTonyForecastSelection(view);
+        DrawXagmanProjectionStatus(view);
         if (view.ShowCollectionFirstProjection)
         {
             ImGui.TextWrapped(
@@ -2272,28 +2331,6 @@ public partial class SlaveWindow
         {
             ImGui.TextDisabled(global::XASlave.Localization.UiLocale.Get("SB8A41E471433BA21"));
             return;
-        }
-
-        if (view.ServerMatching && view.OverallCollectionCapacity != null)
-        {
-            var overallInputUncertainty = view.DuplicateOwnerKeys.Count > 0
-                || view.UnknownOwnerCount > 0
-                || view.MissingForecastPeerCount > 0
-                || view.StaleForecastPeerCount > 0
-                || view.StalePresencePeerCount > 0
-                || view.TruncatedForecastPeerCount > 0
-                || view.Groups.Any(group => group.UnknownOwnerCount > 0 || group.UnknownTonyCount > 0);
-            ImGui.Spacing();
-            ImGui.TextColored(new Vector4(0.65f, 0.85f, 1.0f, 1.0f), global::XASlave.Localization.UiLocale.Get("SB3EE879E3793392E"));
-            ImGui.TextDisabled(global::XASlave.Localization.UiLocale.Get("S1C6B93FD8DE84CEE"));
-            DrawXagmanCollectionCapacitySummary(view.OverallCollectionCapacity, overallInputUncertainty);
-        }
-        else if (view.ServerMatching && view.OverallCollectionItemTypeCount > 1)
-        {
-            ImGui.Spacing();
-            ImGui.TextColored(new Vector4(0.65f, 0.85f, 1.0f, 1.0f), global::XASlave.Localization.UiLocale.Get("SB3EE879E3793392E"));
-            ImGui.TextWrapped(
-                global::XASlave.Localization.UiLocale.FormatKey("S8FF0C504CC86132E", view.OverallCollectionItemTypeCount));
         }
 
         foreach (var group in view.Groups)
@@ -2341,36 +2378,9 @@ public partial class SlaveWindow
             || view.TruncatedForecastPeerCount > 0
             || group.UnknownOwnerCount > 0
             || group.UnknownTonyCount > 0;
-        var collectionShortage = Math.Max(0L, group.RequiredCollectionSlots - group.KnownFreeSlots);
-        if (collectionShortage > 0 && !inputUncertainty)
-        {
-            ImGui.TextColored(new Vector4(1.0f, 0.4f, 0.4f, 1.0f),
-                global::XASlave.Localization.UiLocale.FormatKey("S13BDAC4CEFE01EAA", group.RequiredCollectionSlots, group.KnownFreeSlots, collectionShortage));
-        }
-        else if (collectionShortage > 0)
-        {
-            ImGui.TextColored(new Vector4(1.0f, 0.8f, 0.3f, 1.0f),
-                global::XASlave.Localization.UiLocale.FormatKey("S6A9983DC933E21A2", collectionShortage));
-        }
-        else
-        {
-            var color = inputUncertainty
-                ? new Vector4(1.0f, 0.8f, 0.3f, 1.0f)
-                : new Vector4(0.4f, 1.0f, 0.4f, 1.0f);
-            ImGui.TextColored(color,
-                ((inputUncertainty ? global::XASlave.Localization.UiMessage.Format("S2C180ADA3E50F569", group.RequiredCollectionSlots, group.KnownFreeSlots) : global::XASlave.Localization.UiMessage.Format("S2D35DC239DF91FAA", group.RequiredCollectionSlots, group.KnownFreeSlots))).Display);
-        }
-
-        if (group.CollectionCapacity != null)
-        {
-            DrawXagmanCollectionCapacitySummary(group.CollectionCapacity, inputUncertainty);
-        }
-        else if (group.CollectionItemTypeCount > 1)
-        {
-            ImGui.TextColored(new Vector4(0.65f, 0.85f, 1.0f, 1.0f), global::XASlave.Localization.UiLocale.Get("S1570095C82F7BF28"));
-            ImGui.TextWrapped(
-                global::XASlave.Localization.UiLocale.FormatKey("S896D2E7B20A361E5", group.KnownFreeSlots, group.CollectionItemTypeCount));
-        }
+        var collectionShortage = group.Rotation.ExtraTonys;
+        DrawXagmanRotation(view, group);
+        inputUncertainty |= group.Rotation.Missing || group.Rotation.Old || group.Rotation.Uncertain;
         if (!view.ServerMatching && group.FixedWorldRegionCapacities.Count > 0)
             DrawXagmanFixedWorldRegionCapacities(group, inputUncertainty);
 
@@ -2456,7 +2466,7 @@ public partial class SlaveWindow
             ImGui.TableNextColumn();
             ImGui.TextDisabled(((item.IncomingToTonyQuantity > 0 ? global::XASlave.Localization.UiMessage.Raw(item.IncomingToTonyQuantity.ToString("N0", CultureInfo.InvariantCulture)) : global::XASlave.Localization.UiMessage.Key("S3973E022E93220F9"))).Display);
             ImGui.TableNextColumn();
-            ImGui.TextDisabled(((item.RequiredCollectionSlots > 0 ? global::XASlave.Localization.UiMessage.Raw(item.RequiredCollectionSlots.ToString("N0", CultureInfo.InvariantCulture)) : global::XASlave.Localization.UiMessage.Key("S3973E022E93220F9"))).Display);
+            ImGui.TextDisabled(((!group.Rotation.Missing && item.RequiredCollectionSlots > 0 ? global::XASlave.Localization.UiMessage.Raw(item.RequiredCollectionSlots.ToString("N0", CultureInfo.InvariantCulture)) : global::XASlave.Localization.UiMessage.Key("S3973E022E93220F9"))).Display);
             ImGui.TableNextColumn();
             var supplyLabel = item.NeededFromTonyQuantity > 0
                 ? item.NeededFromTonyQuantity.ToString("N0", CultureInfo.InvariantCulture)

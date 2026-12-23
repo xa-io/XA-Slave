@@ -30554,4 +30554,166 @@ Il est préférable de le faire au rang 6 ou plus afin d’avoir accès aux ench
   <data name="SA5154634FACCCE96" xml:space="preserve">
     <value>Places de livraison FO (est.)</value>
   </data>
+  <data name="S6244F30C03474B12" xml:space="preserve">
+    <value>Retirer Final Fantasy XIV</value>
+  </data>
+  <data name="S4FACD28ABC401C1F" xml:space="preserve">
+    <value>Afficher le Monde d’origine</value>
+  </data>
+  <data name="S0046D4B051CBB6AE" xml:space="preserve">
+    <value>XA Lazy Crafter</value>
+  </data>
+  <data name="S9B4B9934BFA8BEBB" xml:space="preserve">
+    <value>Actualiser l'inventaire depuis XA Database</value>
+  </data>
+  <data name="S1F3235F5EA4BCC2A" xml:space="preserve">
+    <value>Définir les positions</value>
+  </data>
+  <data name="SA3E86F85B3EC6473" xml:space="preserve">
+    <value>Utilisez un ensemble différent sur chaque client pour éviter que les personnages se superposent.</value>
+  </data>
+  <data name="SEB083727D7CD300C" xml:space="preserve">
+    <value>Exporter la liste des personnages</value>
+  </data>
+  <data name="SF1D58C26A4D6A8E9" xml:space="preserve">
+    <value>Niveau de job</value>
+  </data>
+  <data name="S3D6447F3A8B85AD7" xml:space="preserve">
+    <value>Jeter les objets fabriqués</value>
+  </data>
+  <data name="S0A0896C924B62F42" xml:space="preserve">
+    <value>AutoRetainer, Lifestream, vnavmesh et Artisan doivent être disponibles et inactifs.</value>
+  </data>
+  <data name="S72DF47E2C151802B" xml:space="preserve">
+    <value>Vérifiez les prérequis du personnage et le journal de la tâche.</value>
+  </data>
+  <data name="S5A6A3248C13C30D7" xml:space="preserve">
+    <value>Objets requis</value>
+  </data>
+  <data name="SFFD60904092C8C7A" xml:space="preserve">
+    <value>Provisions de départ</value>
+  </data>
+  <data name="S5B0C2E13B644B127" xml:space="preserve">
+    <value>Ajouter un PNJ</value>
+  </data>
+  <data name="SC8F176890C055172" xml:space="preserve">
+    <value>Retirer le PNJ</value>
+  </data>
+  <data name="S822BAB8D41BCA8D7" xml:space="preserve">
+    <value>Quantité</value>
+  </data>
+  <data name="S46D13BBA91C65470" xml:space="preserve">
+    <value>Rechercher par nom ou identifiant</value>
+  </data>
+  <data name="SF5C9BD131486E793" xml:space="preserve">
+    <value>Afficher plus</value>
+  </data>
+  <data name="S2DF01A03FF43400B" xml:space="preserve">
+    <value>Aucun résultat</value>
+  </data>
+  <data name="SAE04DB54A6035670" xml:space="preserve">
+    <value>Destination Lifestream</value>
+  </data>
+  <data name="SC99E1918A202BDFB" xml:space="preserve">
+    <value>Indiquez la zone, la position et la destination de voyage pour {0}.</value>
+  </data>
+  <data name="S913E79FA134BCF28" xml:space="preserve">
+    <value>{0} ne vend pas {1}.</value>
+  </data>
+  <data name="S9508092BAD84779A" xml:space="preserve">
+    <value>Un forgeron qui reprend son métier sans marteau utilisable peut aussi acheter un marteau de débutant.</value>
+  </data>
+  <data name="S37E675729ACC559E" xml:space="preserve">
+    <value>Lazy Crafter</value>
+  </data>
+  <data name="S93ECDB23DDECF104" xml:space="preserve">
+    <value>Classe de combat la plus élevée</value>
+  </data>
+  <data name="SFEABECD81ED6E97F" xml:space="preserve">
+    <value>Classe d'artisanat la plus élevée</value>
+  </data>
+  <data name="S621D8625F9B2093C" xml:space="preserve">
+    <value>Masquer les niv. 25+</value>
+  </data>
+  <data name="S616CB985CA07E07A" xml:space="preserve">
+    <value>Exporter les personnages à ravitailler</value>
+  </data>
+  <data name="S29A390F9237E3C84" xml:space="preserve">
+    <value>Tout décocher</value>
+  </data>
+  <data name="S1B18EBBC3F490C84" xml:space="preserve">
+    <value>Combat</value>
+  </data>
+  <data name="S57F64BF9715866AB" xml:space="preserve">
+    <value>Artisanat</value>
+  </data>
+  <data name="S7FDB4C8FBBA7861A" xml:space="preserve">
+    <value>Masquer les membres de CL</value>
+  </data>
+  <data name="SF2F75A1D038E80FF" xml:space="preserve">
+    <value>Afficher les personnages sans CL</value>
+  </data>
+  <data name="SA0AC4A61657F19BE" xml:space="preserve">
+    <value>Le délai accordé à FO {0} pour terminer le changement de région a expiré.</value>
+  </data>
+  <data name="S145067574B593EB0" xml:space="preserve">
+    <value>Places libres</value>
+  </data>
+  <data name="S6A2684DD2C3FC6C5" xml:space="preserve">
+    <value>Capacité en gils</value>
+  </data>
+  <data name="SEDAF98D343C7AA10" xml:space="preserve">
+    <value>Fenêtre d'échange</value>
+  </data>
+  <data name="S190CA79F9BB6D292" xml:space="preserve">
+    <value>Dernière progression</value>
+  </data>
+  <data name="SCFBD7D86CBDFC3F0" xml:space="preserve">
+    <value>Rétablissement de l'échange</value>
+  </data>
+  <data name="SCBA233163081BE45" xml:space="preserve">
+    <value>Rétablissement de l'échange interrompu. Consultez le journal des tâches avant de reprendre.</value>
+  </data>
+  <data name="SA1A0D043D2A96945" xml:space="preserve">
+    <value>visite du Monde de rendez-vous</value>
+  </data>
+  <data name="SF15497F3FC358CF9" xml:space="preserve">
+    <value>Prévision de rotation</value>
+  </data>
+  <data name="S6B95CAB318B4C9AB" xml:space="preserve">
+    <value>Marge faible ou incertaine</value>
+  </data>
+  <data name="SF5E39F01AEF1AA42" xml:space="preserve">
+    <value>En attente de données</value>
+  </data>
+  <data name="S87ED6E6AB08EB1C7" xml:space="preserve">
+    <value>Places utilisées</value>
+  </data>
+  <data name="S10A97F1872AEB755" xml:space="preserve">
+    <value>Objets reçus</value>
+  </data>
+  <data name="S5185BC2896848871" xml:space="preserve">
+    <value>Rotation à</value>
+  </data>
+  <data name="S37DF5E776DB7ECA8" xml:space="preserve">
+    <value>Premier propriétaire concerné</value>
+  </data>
+  <data name="SD468D67F24787B47" xml:space="preserve">
+    <value>Tonys vides à ajouter</value>
+  </data>
+  <data name="SD3639B78228B4B6C" xml:space="preserve">
+    <value>Données de plus de 24 heures</value>
+  </data>
+  <data name="S813564C8AC24426E" xml:space="preserve">
+    <value>L'ordre de visite peut varier</value>
+  </data>
+  <data name="SBF428D3FF5C6E4DE" xml:space="preserve">
+    <value>Approvisionnement</value>
+  </data>
+  <data name="SBDB6A81178FD8D09" xml:space="preserve">
+    <value>Places manquantes</value>
+  </data>
+  <data name="S0CE47F46581FE139" xml:space="preserve">
+    <value>Tester la récupération du dépôt</value>
+  </data>
 </root>

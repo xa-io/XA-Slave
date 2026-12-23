@@ -1353,7 +1353,7 @@ public sealed class Plugin : IDalamudPlugin
         EurekaLogogramCreatorAutomationOverlayWindow = new EurekaLogogramCreatorAutomationOverlayWindow(this);
         WindowSystem.AddWindow(EurekaLogogramCreatorAutomationOverlayWindow);
 
-        UpdatesWindow = new UpdatesWindow();
+        UpdatesWindow = new UpdatesWindow(SlaveWindow);
         WindowSystem.AddWindow(UpdatesWindow);
 
         if (Configuration.OpenPluginOnLoad)
@@ -1452,6 +1452,11 @@ public sealed class Plugin : IDalamudPlugin
             }
             using var font = uiLocaleFonts.Push();
             WindowSystem.Draw();
+            if (SlaveWindow.DebugMenuVisible)
+            {
+                SlaveWindow.DrawCrafterShoppingWindow();
+                SlaveWindow.DrawCrafterSettingsWindow();
+            }
             AutoRestoreFurniture.DrawResults();
             DalamudBadges.Draw(Configuration);
         }).GetAwaiter().GetResult();
@@ -6628,5 +6633,5 @@ public sealed class Plugin : IDalamudPlugin
 
 internal static class BuildInfo
 {
-    public const string Version = "0.0.0.78";
+    public const string Version = "0.0.0.79";
 }

@@ -30554,4 +30554,166 @@ Arsa tekliflerine erişebilmek için bunu 6. rütbe ve üzerindeyken yapmak en i
   <data name="SA5154634FACCCE96" xml:space="preserve">
     <value>FO teslimat yuvaları (tah.)</value>
   </data>
+  <data name="S6244F30C03474B12" xml:space="preserve">
+    <value>Final Fantasy XIV adını kaldır</value>
+  </data>
+  <data name="S4FACD28ABC401C1F" xml:space="preserve">
+    <value>Ana dünyayı göster</value>
+  </data>
+  <data name="S0046D4B051CBB6AE" xml:space="preserve">
+    <value>XA Lazy Crafter</value>
+  </data>
+  <data name="S9B4B9934BFA8BEBB" xml:space="preserve">
+    <value>Envanteri XA Database üzerinden güncelle</value>
+  </data>
+  <data name="S1F3235F5EA4BCC2A" xml:space="preserve">
+    <value>Konumları ayarla</value>
+  </data>
+  <data name="SA3E86F85B3EC6473" xml:space="preserve">
+    <value>Karakterlerin üst üste durmasını önlemek için her istemcide farklı bir konum kümesi kullanın.</value>
+  </data>
+  <data name="SEB083727D7CD300C" xml:space="preserve">
+    <value>Karakter listesini dışa aktar</value>
+  </data>
+  <data name="SF1D58C26A4D6A8E9" xml:space="preserve">
+    <value>Meslek seviyesi</value>
+  </data>
+  <data name="S3D6447F3A8B85AD7" xml:space="preserve">
+    <value>Üretilen eşyaları at</value>
+  </data>
+  <data name="S0A0896C924B62F42" xml:space="preserve">
+    <value>AutoRetainer, Lifestream, vnavmesh ve Artisan kullanılabilir ve boşta olmalıdır.</value>
+  </data>
+  <data name="S72DF47E2C151802B" xml:space="preserve">
+    <value>Karakter gereksinimlerini ve görev günlüğünü kontrol edin.</value>
+  </data>
+  <data name="S5A6A3248C13C30D7" xml:space="preserve">
+    <value>Gerekli eşyalar</value>
+  </data>
+  <data name="SFFD60904092C8C7A" xml:space="preserve">
+    <value>Başlangıç malzemeleri</value>
+  </data>
+  <data name="S5B0C2E13B644B127" xml:space="preserve">
+    <value>NPC ekle</value>
+  </data>
+  <data name="SC8F176890C055172" xml:space="preserve">
+    <value>NPC kaldır</value>
+  </data>
+  <data name="S822BAB8D41BCA8D7" xml:space="preserve">
+    <value>Miktar</value>
+  </data>
+  <data name="S46D13BBA91C65470" xml:space="preserve">
+    <value>Ada veya kimliğe göre ara</value>
+  </data>
+  <data name="SF5C9BD131486E793" xml:space="preserve">
+    <value>Daha fazla göster</value>
+  </data>
+  <data name="S2DF01A03FF43400B" xml:space="preserve">
+    <value>Eşleşme yok</value>
+  </data>
+  <data name="SAE04DB54A6035670" xml:space="preserve">
+    <value>Lifestream hedefi</value>
+  </data>
+  <data name="SC99E1918A202BDFB" xml:space="preserve">
+    <value>{0} için bölge, konum ve yolculuk hedefini ayarlayın.</value>
+  </data>
+  <data name="S913E79FA134BCF28" xml:space="preserve">
+    <value>{0}, {1} satmıyor.</value>
+  </data>
+  <data name="S9508092BAD84779A" xml:space="preserve">
+    <value>Demirciliğe dönen bir karakterin kullanabileceği çekici yoksa bir başlangıç çekici de satın alabilir.</value>
+  </data>
+  <data name="S37E675729ACC559E" xml:space="preserve">
+    <value>Lazy Crafter</value>
+  </data>
+  <data name="S93ECDB23DDECF104" xml:space="preserve">
+    <value>En yüksek savaş sınıfı</value>
+  </data>
+  <data name="SFEABECD81ED6E97F" xml:space="preserve">
+    <value>En yüksek zanaat sınıfı</value>
+  </data>
+  <data name="S621D8625F9B2093C" xml:space="preserve">
+    <value>Sv. 25 ve üzerini gizle</value>
+  </data>
+  <data name="S616CB985CA07E07A" xml:space="preserve">
+    <value>Malzemesi eksik karakterleri dışa aktar</value>
+  </data>
+  <data name="S29A390F9237E3C84" xml:space="preserve">
+    <value>Tüm seçimleri kaldır</value>
+  </data>
+  <data name="S1B18EBBC3F490C84" xml:space="preserve">
+    <value>Savaş</value>
+  </data>
+  <data name="S57F64BF9715866AB" xml:space="preserve">
+    <value>Zanaat</value>
+  </data>
+  <data name="S7FDB4C8FBBA7861A" xml:space="preserve">
+    <value>FC üyelerini gizle</value>
+  </data>
+  <data name="SF2F75A1D038E80FF" xml:space="preserve">
+    <value>FC'si olmayan karakterleri göster</value>
+  </data>
+  <data name="SA0AC4A61657F19BE" xml:space="preserve">
+    <value>FO {0} için bölge değişiminin tamamlanması beklenirken zaman aşımına uğrandı.</value>
+  </data>
+  <data name="S145067574B593EB0" xml:space="preserve">
+    <value>Boş yuvalar</value>
+  </data>
+  <data name="S6A2684DD2C3FC6C5" xml:space="preserve">
+    <value>Gil kapasitesi</value>
+  </data>
+  <data name="SEDAF98D343C7AA10" xml:space="preserve">
+    <value>Takas penceresi</value>
+  </data>
+  <data name="S190CA79F9BB6D292" xml:space="preserve">
+    <value>Son ilerleme</value>
+  </data>
+  <data name="SCFBD7D86CBDFC3F0" xml:space="preserve">
+    <value>Takas kurtarılıyor</value>
+  </data>
+  <data name="SCBA233163081BE45" xml:space="preserve">
+    <value>Takas kurtarma durduruldu. Devam etmeden önce görev günlüğünü kontrol edin.</value>
+  </data>
+  <data name="SA1A0D043D2A96945" xml:space="preserve">
+    <value>buluşma dünyasına ziyaret</value>
+  </data>
+  <data name="SF15497F3FC358CF9" xml:space="preserve">
+    <value>Rotasyon tahmini</value>
+  </data>
+  <data name="S6B95CAB318B4C9AB" xml:space="preserve">
+    <value>Sınırlı veya belirsiz</value>
+  </data>
+  <data name="SF5E39F01AEF1AA42" xml:space="preserve">
+    <value>Veri bekleniyor</value>
+  </data>
+  <data name="S87ED6E6AB08EB1C7" xml:space="preserve">
+    <value>Kullanılan yuva</value>
+  </data>
+  <data name="S10A97F1872AEB755" xml:space="preserve">
+    <value>Alınan eşyalar</value>
+  </data>
+  <data name="S5185BC2896848871" xml:space="preserve">
+    <value>Değişim noktası</value>
+  </data>
+  <data name="S37DF5E776DB7ECA8" xml:space="preserve">
+    <value>Etkilenen ilk sahip</value>
+  </data>
+  <data name="SD468D67F24787B47" xml:space="preserve">
+    <value>Ek boş Tony sayısı</value>
+  </data>
+  <data name="SD3639B78228B4B6C" xml:space="preserve">
+    <value>24 saatten eski veriler</value>
+  </data>
+  <data name="S813564C8AC24426E" xml:space="preserve">
+    <value>Ziyaret sırası değişebilir</value>
+  </data>
+  <data name="SBF428D3FF5C6E4DE" xml:space="preserve">
+    <value>İkmal</value>
+  </data>
+  <data name="SBDB6A81178FD8D09" xml:space="preserve">
+    <value>Eksik yuva</value>
+  </data>
+  <data name="S0CE47F46581FE139" xml:space="preserve">
+    <value>Depodan veri almayı test et</value>
+  </data>
 </root>

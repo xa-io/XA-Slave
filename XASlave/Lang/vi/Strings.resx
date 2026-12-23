@@ -30554,4 +30554,166 @@ Nên làm khi FC cấp 6 trở lên để có quyền đấu giá lô đất.</v
   <data name="SA5154634FACCCE96" xml:space="preserve">
     <value>Ô giao hàng FO (ước tính)</value>
   </data>
+  <data name="S6244F30C03474B12" xml:space="preserve">
+    <value>Ẩn Final Fantasy XIV</value>
+  </data>
+  <data name="S4FACD28ABC401C1F" xml:space="preserve">
+    <value>Hiển thị thế giới gốc</value>
+  </data>
+  <data name="S0046D4B051CBB6AE" xml:space="preserve">
+    <value>XA Lazy Crafter</value>
+  </data>
+  <data name="S9B4B9934BFA8BEBB" xml:space="preserve">
+    <value>Cập nhật túi đồ từ XA Database</value>
+  </data>
+  <data name="S1F3235F5EA4BCC2A" xml:space="preserve">
+    <value>Đặt vị trí</value>
+  </data>
+  <data name="SA3E86F85B3EC6473" xml:space="preserve">
+    <value>Chọn bộ vị trí khác nhau trên mỗi máy khách để các nhân vật không đứng chồng lên nhau.</value>
+  </data>
+  <data name="SEB083727D7CD300C" xml:space="preserve">
+    <value>Xuất danh sách nhân vật</value>
+  </data>
+  <data name="SF1D58C26A4D6A8E9" xml:space="preserve">
+    <value>Cấp nghề</value>
+  </data>
+  <data name="S3D6447F3A8B85AD7" xml:space="preserve">
+    <value>Vứt vật phẩm đã chế tạo</value>
+  </data>
+  <data name="S0A0896C924B62F42" xml:space="preserve">
+    <value>AutoRetainer, Lifestream, vnavmesh và Artisan phải sẵn sàng và không bận.</value>
+  </data>
+  <data name="S72DF47E2C151802B" xml:space="preserve">
+    <value>Kiểm tra điều kiện nhân vật và nhật ký tác vụ.</value>
+  </data>
+  <data name="S5A6A3248C13C30D7" xml:space="preserve">
+    <value>Vật phẩm cần thiết</value>
+  </data>
+  <data name="SFFD60904092C8C7A" xml:space="preserve">
+    <value>Vật tư ban đầu</value>
+  </data>
+  <data name="S5B0C2E13B644B127" xml:space="preserve">
+    <value>Thêm NPC</value>
+  </data>
+  <data name="SC8F176890C055172" xml:space="preserve">
+    <value>Xóa NPC</value>
+  </data>
+  <data name="S822BAB8D41BCA8D7" xml:space="preserve">
+    <value>Số lượng</value>
+  </data>
+  <data name="S46D13BBA91C65470" xml:space="preserve">
+    <value>Tìm theo tên hoặc ID</value>
+  </data>
+  <data name="SF5C9BD131486E793" xml:space="preserve">
+    <value>Xem thêm</value>
+  </data>
+  <data name="S2DF01A03FF43400B" xml:space="preserve">
+    <value>Không có kết quả</value>
+  </data>
+  <data name="SAE04DB54A6035670" xml:space="preserve">
+    <value>Điểm đến Lifestream</value>
+  </data>
+  <data name="SC99E1918A202BDFB" xml:space="preserve">
+    <value>Đặt khu vực, tọa độ và điểm đến cho {0}.</value>
+  </data>
+  <data name="S913E79FA134BCF28" xml:space="preserve">
+    <value>{0} không bán {1}.</value>
+  </data>
+  <data name="S9508092BAD84779A" xml:space="preserve">
+    <value>Thợ rèn trở lại nghề mà không có búa dùng được cũng có thể mua một chiếc búa nhập môn.</value>
+  </data>
+  <data name="S37E675729ACC559E" xml:space="preserve">
+    <value>Lazy Crafter</value>
+  </data>
+  <data name="S93ECDB23DDECF104" xml:space="preserve">
+    <value>Lớp chiến đấu cấp cao nhất</value>
+  </data>
+  <data name="SFEABECD81ED6E97F" xml:space="preserve">
+    <value>Nghề chế tạo cấp cao nhất</value>
+  </data>
+  <data name="S621D8625F9B2093C" xml:space="preserve">
+    <value>Ẩn cấp 25 trở lên</value>
+  </data>
+  <data name="S616CB985CA07E07A" xml:space="preserve">
+    <value>Xuất nhân vật thiếu vật tư</value>
+  </data>
+  <data name="S29A390F9237E3C84" xml:space="preserve">
+    <value>Bỏ chọn tất cả</value>
+  </data>
+  <data name="S1B18EBBC3F490C84" xml:space="preserve">
+    <value>Chiến đấu</value>
+  </data>
+  <data name="S57F64BF9715866AB" xml:space="preserve">
+    <value>Chế tác</value>
+  </data>
+  <data name="S7FDB4C8FBBA7861A" xml:space="preserve">
+    <value>Ẩn thành viên FC</value>
+  </data>
+  <data name="SF2F75A1D038E80FF" xml:space="preserve">
+    <value>Hiện nhân vật chưa có FC</value>
+  </data>
+  <data name="SA0AC4A61657F19BE" xml:space="preserve">
+    <value>Đã hết thời gian chờ FO {0} hoàn tất chuyển khu vực.</value>
+  </data>
+  <data name="S145067574B593EB0" xml:space="preserve">
+    <value>Ô trống</value>
+  </data>
+  <data name="S6A2684DD2C3FC6C5" xml:space="preserve">
+    <value>Số gil có thể nhận</value>
+  </data>
+  <data name="SEDAF98D343C7AA10" xml:space="preserve">
+    <value>Cửa sổ giao dịch</value>
+  </data>
+  <data name="S190CA79F9BB6D292" xml:space="preserve">
+    <value>Tiến độ gần nhất</value>
+  </data>
+  <data name="SCFBD7D86CBDFC3F0" xml:space="preserve">
+    <value>Đang khôi phục giao dịch</value>
+  </data>
+  <data name="SCBA233163081BE45" xml:space="preserve">
+    <value>Đã dừng khôi phục giao dịch. Kiểm tra nhật ký tác vụ trước khi tiếp tục.</value>
+  </data>
+  <data name="SA1A0D043D2A96945" xml:space="preserve">
+    <value>đến thế giới tập trung</value>
+  </data>
+  <data name="SF15497F3FC358CF9" xml:space="preserve">
+    <value>Dự báo luân phiên</value>
+  </data>
+  <data name="S6B95CAB318B4C9AB" xml:space="preserve">
+    <value>Sát giới hạn hoặc chưa chắc chắn</value>
+  </data>
+  <data name="SF5E39F01AEF1AA42" xml:space="preserve">
+    <value>Đang chờ dữ liệu</value>
+  </data>
+  <data name="S87ED6E6AB08EB1C7" xml:space="preserve">
+    <value>Ô đã dùng</value>
+  </data>
+  <data name="S10A97F1872AEB755" xml:space="preserve">
+    <value>Vật phẩm đã nhận</value>
+  </data>
+  <data name="S5185BC2896848871" xml:space="preserve">
+    <value>Đổi tại</value>
+  </data>
+  <data name="S37DF5E776DB7ECA8" xml:space="preserve">
+    <value>Chủ sở hữu bị ảnh hưởng đầu tiên</value>
+  </data>
+  <data name="SD468D67F24787B47" xml:space="preserve">
+    <value>Tony trống cần thêm</value>
+  </data>
+  <data name="SD3639B78228B4B6C" xml:space="preserve">
+    <value>Dữ liệu quá 24 giờ</value>
+  </data>
+  <data name="S813564C8AC24426E" xml:space="preserve">
+    <value>Thứ tự ghé thăm có thể thay đổi</value>
+  </data>
+  <data name="SBF428D3FF5C6E4DE" xml:space="preserve">
+    <value>Tiếp tế</value>
+  </data>
+  <data name="SBDB6A81178FD8D09" xml:space="preserve">
+    <value>Số ô thiếu</value>
+  </data>
+  <data name="S0CE47F46581FE139" xml:space="preserve">
+    <value>Kiểm tra tải kho lưu trữ</value>
+  </data>
 </root>
