@@ -1774,8 +1774,12 @@ public partial class SlaveWindow
         if (imguiScope1827)
         {
 
-        DrawRepoPullTest();
-        ImGui.Spacing();
+        if (global::XASlave.Localization.UiNative.CollapsingHeader(global::XASlave.Localization.UiLocale.Native("S8DD1F8F3E635FD59") + "##xaAbuseRepoTesting"))
+        {
+            DrawRepoPullTest();
+            ImGui.Spacing();
+        }
+
         DrawPluginInspector();
 
         if (global::XASlave.Localization.UiNative.CollapsingHeader((global::XASlave.Localization.UiLocale.Native(global::XASlave.Localization.UiLocale.Key("FFXIV")) + "##xaAbuseFfxiv")))

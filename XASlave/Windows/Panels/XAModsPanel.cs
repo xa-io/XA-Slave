@@ -2408,6 +2408,23 @@ public partial class SlaveWindow
             ImGui.TextDisabled(UiLocale.Get("S40835B29AD71A442"));
         }
 
+        void DrawSaucyAssistOptions()
+        {
+            var options = configuration.SaucyAssist;
+            var target = options.TargetMachine;
+            var open = options.OpenWindow;
+            if (UiNative.Checkbox(UiLocale.Native("SE5A2EBAE186B74D7"), ref target))
+            {
+                options.TargetMachine = target;
+                SaveConfiguration();
+            }
+            if (UiNative.Checkbox(UiLocale.Native("SCAD9EFEFD4C31481"), ref open))
+            {
+                options.OpenWindow = open;
+                SaveConfiguration();
+            }
+        }
+
         void DrawTeleportHelperOptions()
         {
             var selectYes = configuration.TeleportHelperSelectYes;
@@ -3976,6 +3993,46 @@ public partial class SlaveWindow
             () => plugin.PluginGuard.LocalizedStatusText,
             searchTerms: ["Aethertek", "Reborn", "XIVCombo", "XIV Combo", "disable", "unload", "IPC", "plugin", "guard", "command", "protect", "list"],
             drawOptions: DrawPluginGuardOptions);
+        AddSavedFeatureEntry(
+            ToonModsSection.PluginMods,
+            "resource-monitor",
+            UiLocale.Native("SD5982D352F46EF81"),
+            () => configuration.ResourceMonitorEnabled,
+            plugin.ResourceMonitor.SetEnabled,
+            applied => configuration.ResourceMonitorEnabled = applied,
+            UiLocale.Native("S0FF3A9A9EE25B608"),
+            UiLocale.Native("S5C6EC00F3B677274"),
+            () => plugin.ResourceMonitor.Status.Display,
+            searchTerms: ["memory", "RAM", "resource", "leak", "working set", "monitor", "performance"],
+            drawOptions: () =>
+            {
+                if (UiNative.SmallButton(UiLocale.Native("SED077F3D8125D60D")))
+                    plugin.ResourceMonitor.Open();
+            });
+        AddSavedFeatureEntry(
+            ToonModsSection.PluginMods,
+            "plugin-size-modifier",
+            UiLocale.Native("S09A2A8A9F66099F2"),
+            () => configuration.PluginSizeModifierEnabled,
+            plugin.PluginSizeModifier.SetEnabled,
+            applied => configuration.PluginSizeModifierEnabled = applied,
+            UiLocale.Native("S075AF6455647FEAC"),
+            UiLocale.Native("SA9EB8FDCD61ACB42"),
+            () => plugin.PluginSizeModifier.Status.Display,
+            searchTerms: ["zoom", "scale", "plugin size modifier", "MOGTOME", "Aethertek", "Dalamud"],
+            drawOptions: DrawPluginSizeModifierOptions);
+        AddSavedFeatureEntry(
+            ToonModsSection.PluginMods,
+            "saucy-assist",
+            UiLocale.Native("SAD1FA4C1CD86BD1D"),
+            () => configuration.SaucyAssistEnabled,
+            plugin.SaucyAssist.SetEnabled,
+            applied => configuration.SaucyAssistEnabled = applied,
+            UiLocale.Native("S621DB626793E101A"),
+            UiLocale.Native("S41C0CDC1E4052D4F"),
+            () => plugin.SaucyAssist.Status.Display,
+            searchTerms: ["Saucy", "Cuff-a-Cur", "Gold Saucer", "/saucy"],
+            drawOptions: DrawSaucyAssistOptions);
         AddSavedFeatureEntry(
             ToonModsSection.PluginMods,
             "force-peepingtom",

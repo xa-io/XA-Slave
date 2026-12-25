@@ -30716,4 +30716,88 @@ Am besten erfolgt dies ab FG-Rang 6, damit Grundstücksgebote verfügbar sind.</
   <data name="S0CE47F46581FE139" xml:space="preserve">
     <value>Repository-Abruf testen</value>
   </data>
+  <data name="S8DD1F8F3E635FD59" xml:space="preserve">
+    <value>Repository-Tests</value>
+  </data>
+  <data name="S09A2A8A9F66099F2" xml:space="preserve">
+    <value>Plugin-Größe anpassen</value>
+  </data>
+  <data name="S075AF6455647FEAC" xml:space="preserve">
+    <value>Die UI-Skalierung für jedes Plugin einzeln festlegen.</value>
+  </data>
+  <data name="SA9EB8FDCD61ACB42" xml:space="preserve">
+    <value>Zurücksetzen übernimmt die Skalierung von Dalamud. Elemente mit fester Größe können unverändert bleiben.</value>
+  </data>
+  <data name="SD5982D352F46EF81" xml:space="preserve">
+    <value>Ressourcenmonitor</value>
+  </data>
+  <data name="S3EF3D2F74D860CD6" xml:space="preserve">
+    <value>Verwaltete Speicherzuweisungen beim Zeichnen von Plugins verfolgen.</value>
+  </data>
+  <data name="S548C440B7A3CB3A4" xml:space="preserve">
+    <value>Zugewiesener Speicher kann freigegeben werden. Hintergrundarbeit und nativer Speicher sind ausgeschlossen. Stapelfehler erfordern die Zeichenstatistik von Dalamud.</value>
+  </data>
+  <data name="S8A00C40B1075DD21" xml:space="preserve">
+    <value>Gemeinsamer verwalteter Heap</value>
+  </data>
+  <data name="SBD8CA1692ED35D17" xml:space="preserve">
+    <value>Zeichnen KiB/s</value>
+  </data>
+  <data name="SD2B6FE4A811B7B89" xml:space="preserve">
+    <value>Spitze KiB/s</value>
+  </data>
+  <data name="SE14E909421192B76" xml:space="preserve">
+    <value>Zeichnen ms</value>
+  </data>
+  <data name="S3A0EC8EA0EF31CD0" xml:space="preserve">
+    <value>Stapelfehler</value>
+  </data>
+  <data name="S8E3E5919CE3B5EE7" xml:space="preserve">
+    <value>Zeichnen gesamt MiB</value>
+  </data>
+  <data name="S961D8AAEFF369406" xml:space="preserve">
+    <value>Nach vollständiger GC</value>
+  </data>
+  <data name="S0FF3A9A9EE25B608" xml:space="preserve">
+    <value>RAM im Leerlauf durch Vergleich der Plugin-Zustände schätzen.</value>
+  </data>
+  <data name="S5C6EC00F3B677274" xml:space="preserve">
+    <value>Plugin-Fenster schließen. 10 Sekunden warten, ein Plugin umschalten und 20 Sekunden warten. Die Messung läuft bei geschlossenem Fenster weiter. Spielaktivität kann den Schätzwert beeinflussen.</value>
+  </data>
+  <data name="S9D5EA257E8191642" xml:space="preserve">
+    <value>Privater RAM des Spiels</value>
+  </data>
+  <data name="S30A0CDF787DD7816" xml:space="preserve">
+    <value>RAM-Schätzung</value>
+  </data>
+  <data name="S48AB7C24E98546B9" xml:space="preserve">
+    <value>Vergleich übersprungen</value>
+  </data>
+  <data name="SAD64129F5F507E7F" xml:space="preserve">
+    <value>Letzter Test</value>
+  </data>
+  <data name="SAD1FA4C1CD86BD1D" xml:space="preserve">
+    <value>Saucy-Hilfe</value>
+  </data>
+  <data name="SE5A2EBAE186B74D7" xml:space="preserve">
+    <value>Mit /saucy das nächste Cuff-a-Cur anvisieren</value>
+  </data>
+  <data name="SCAD9EFEFD4C31481" xml:space="preserve">
+    <value>Saucy beim Anvisieren von Cuff-a-Cur öffnen</value>
+  </data>
+  <data name="SDB09B7C91D687200" xml:space="preserve">
+    <value>Warten auf Saucy</value>
+  </data>
+  <data name="S9F9DC6B070615608" xml:space="preserve">
+    <value>Saucy-Hilfe nicht verfügbar. Saucy-Version und Protokoll prüfen.</value>
+  </data>
+  <data name="S621DB626793E101A" xml:space="preserve">
+    <value>Cuff-a-Cur-Zielwahl</value>
+  </data>
+  <data name="S3C12F6440F0AE64D" xml:space="preserve">
+    <value>Erfordert Saucy 2.2.4.0. Beide Optionen können zusammen verwendet werden.</value>
+  </data>
+  <data name="S41C0CDC1E4052D4F" xml:space="preserve">
+    <value>Erfordert Saucy. Beide Optionen können zusammen verwendet werden.</value>
+  </data>
 </root>

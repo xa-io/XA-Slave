@@ -14,17 +14,20 @@ internal sealed class ViewSingleItemNativeContract
 
     internal const string Sdk15043 = "0DDD4E29488696E86E7E808E15EAF73D09F5E22A024636F04FCED18C9F9FC77F";
 
-    private ViewSingleItemNativeContract(string gameBuild, bool uses15043 = false)
+    internal const string Sdk15050 = "1208DA6C5F2196BE3170207F968F36B16DC2B4E8461BD643903F4968551D5E6A";
+
+    private ViewSingleItemNativeContract(string gameBuild, string sdk)
     {
         GameBuild = gameBuild;
-        Uses15043 = uses15043;
+        Sdk = sdk;
     }
 
-    internal bool Uses15043 { get; }
+    internal string Sdk { get; }
     internal string GameBuild { get; }
     internal string CaptureLayout => GameBuild switch
     {
-        November25GameBuild => Uses15043 ? ViewSingleItemCapture.Layout15043 : ViewSingleItemCapture.November25Layout,
+        November25GameBuild => Sdk == Sdk15050 ? ViewSingleItemCapture.Layout15050
+            : Sdk == Sdk15043 ? ViewSingleItemCapture.Layout15043 : ViewSingleItemCapture.November25Layout,
         NovemberGameBuild => ViewSingleItemCapture.NovemberLayout,
         _ => ViewSingleItemCapture.SupportedLayout,
     };
@@ -35,13 +38,13 @@ internal sealed class ViewSingleItemNativeContract
             ("A47750CE4BE1910C8783231F398559BCCE43E4A6AE8D255351B3BBA8247D6F9D"
             or "98795452ED0636E3613850176310AEF1E4E8B85AE47A3E722FF2C325CF2801D2"
             or "F5A2C68CCECD3E199BDA572050E98902B2E7594066C95DC7826C2D4297CD0564"))
-            return new(gameBuild);
+            return new(gameBuild, sdk);
         if (gameBuild == NovemberGameBuild && sdk is (NovemberSdk or NovemberStableSdk))
-            return new(gameBuild);
-        if (gameBuild == November25GameBuild && sdk == Sdk15043)
-            return new(gameBuild, true);
+            return new(gameBuild, sdk);
+        if (gameBuild == November25GameBuild && sdk is (Sdk15043 or Sdk15050))
+            return new(gameBuild, sdk);
         if (gameBuild == November25GameBuild && sdk == November25StableSdk)
-            return new(gameBuild);
+            return new(gameBuild, sdk);
         throw UiMessage.Attach(new InvalidOperationException(UiLocale.Native("SF0B352CBCC662406")), UiMessage.Key("SF0B352CBCC662406"));
     }
 

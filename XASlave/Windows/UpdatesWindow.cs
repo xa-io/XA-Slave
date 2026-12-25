@@ -24,6 +24,25 @@ public sealed class UpdatesWindow : Window
     {
         new VersionEntry
         {
+            Header = "v0.0.0.80 - 2026-12-25",
+            Lines =
+            [
+                "- Added XA Mods > Plugin Mods > Saucy Assist: Use /saucy to target the nearest Cuff-a-Cur or open Saucy when targeting one. Enable either or both options. Requires Saucy.",
+                "- Added XA Mods > Plugin Mods > Resource Monitor: Compare plugin draw times, memory allocations and stack errors. Stack errors require Dalamud draw tracking.",
+                "- Resource Monitor: Estimate idle RAM by enabling or disabling one plugin at a time. Sampling continues with the monitor closed. Other game activity can affect estimates.",
+                "- Added XA Mods > Plugin Mods > Plugin Size Modifyer: Search by plugin name or ID and set UI scale from 50% to 300%. Reset restores Dalamud's scale. Fixed-size elements may stay unchanged.",
+                "- Updated XA Mods presets: Restore all three Plugin Mods and save Saucy Assist options and individual plugin scales.",
+                "- Updated Dalamud 15.0.5.0 support for Auto Sort Items, Better Inventory Mover, Auto Restore Furniture and Inspect Outfit Try-on.",
+                "- Updated View Single Item for Dalamud 15.0.5.0. Saved previews open only with a compatible game and layout.",
+                "- Fixed Update History: Hide empty version entries when debug mode is off.",
+            ],
+            DebugLines =
+            [
+                "- Moved Test Pull Repo to Debug > XA Abuse > Repo Testing. Expand it to test aethertek.io and repo.aethertek.io separately and copy either report.",
+            ],
+        },
+        new VersionEntry
+        {
             Header = "v0.0.0.79 - 2026-12-23",
             DebugLines =
             [
@@ -1253,6 +1272,8 @@ public sealed class UpdatesWindow : Window
         for (var i = 0; i < versions.Count; i++)
         {
             var entry = versions[i];
+            if (entry.Lines.Count == 0 && !slaveWindow.DebugMenuVisible)
+                continue;
             var isCurrentVersion = i == currentVersionIndex;
 
             using (ImRaii.PushId(i))

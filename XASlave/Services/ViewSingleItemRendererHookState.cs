@@ -30,6 +30,8 @@ internal static class ViewSingleItemRendererHookState
     private const string Dalamud15042Sha256 = "45A28993F4E7DB5CFE1A2040806FCABE1B473F76F6920829AB260FA90395A041";
     private const string Reloaded15042Sha256 = "5154EFAA0096F1E6C4B40AC5D46C24C4D2FC4CE64BC31F66EEBF32A9C7FAA86E";
 
+    private const string Dalamud15050Sha256 = "E54710239712FF4FA92D9A833250DD37CE1645B9A1BF70E07BDE08B2E9E5E083";
+    private const string Reloaded15050Sha256 = "68572D31C495ABCA5412B546714CB9716499BF871A009C3D0E3F4B86632ACB24";
     private const string Dalamud15043Sha256 = "D6A1078C3529756228A6E3D6CECE22BA0DE65D284F417CEC4CC08B50DD4084ED";
     private const string Reloaded15043Sha256 = "6709413C20395963152EA25F8EE9431D231A3CFAFCBADB0C9DDD7B82CC3AFC2B";
 
@@ -42,7 +44,7 @@ internal static class ViewSingleItemRendererHookState
         if (!IsSupportedBackendPair(contract.GameBuild,
                 Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(assembly.Location))),
                 Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(Reloaded.Hooks.ReloadedHooks).Assembly.Location))),
-                contract.Uses15043))
+                contract.Sdk))
             throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("S1B916DD686A02912"), originalMessageText => new InvalidOperationException(originalMessageText));
         return Manager.GetProperty("HookEnableSyncRoot", StaticFlags)?.GetValue(null) as Lock
             ?? throw global::XASlave.Localization.UiMessage.CreateException(global::XASlave.Localization.UiMessage.Key("SEC1483689B45BC06"), originalMessageText => new InvalidOperationException(originalMessageText));
@@ -50,13 +52,17 @@ internal static class ViewSingleItemRendererHookState
 
     // Each pair has matching emitted hook/loader metadata and backend bodies.
     // Do not combine independently admitted host and backend artifacts.
-    internal static bool IsSupportedBackendPair(string gameBuild, string dalamudSha256, string reloadedSha256, bool uses15043)
+    internal static bool IsSupportedBackendPair(string gameBuild, string dalamudSha256, string reloadedSha256, string sdk)
     {
-        if (uses15043)
+        if (sdk == ViewSingleItemNativeContract.Sdk15050)
+            return gameBuild == ViewSingleItemNativeContract.November25GameBuild
+                && dalamudSha256 == Dalamud15050Sha256 && reloadedSha256 == Reloaded15050Sha256;
+        if (sdk == ViewSingleItemNativeContract.Sdk15043)
             return gameBuild == ViewSingleItemNativeContract.November25GameBuild
                 && dalamudSha256 == Dalamud15043Sha256 && reloadedSha256 == Reloaded15043Sha256;
         if (gameBuild == ViewSingleItemNativeContract.November25GameBuild)
-            return dalamudSha256 == Dalamud15042Sha256 && reloadedSha256 == Reloaded15042Sha256;
+            return sdk == ViewSingleItemNativeContract.November25StableSdk
+                && dalamudSha256 == Dalamud15042Sha256 && reloadedSha256 == Reloaded15042Sha256;
         return (dalamudSha256 == SupportedDalamudSha256 && reloadedSha256 == SupportedReloadedSha256)
             || (dalamudSha256 == Dalamud15037Sha256 && reloadedSha256 == Reloaded15037Sha256)
             || (dalamudSha256 == Dalamud15038Sha256 && reloadedSha256 == Reloaded15038Sha256)

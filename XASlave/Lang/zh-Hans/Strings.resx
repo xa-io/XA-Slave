@@ -30716,4 +30716,88 @@ NamePlate就绪 + PlayerAvailable + 未在咏唱 + 未在战斗。</value>
   <data name="S0CE47F46581FE139" xml:space="preserve">
     <value>测试拉取仓库</value>
   </data>
+  <data name="S8DD1F8F3E635FD59" xml:space="preserve">
+    <value>仓库测试</value>
+  </data>
+  <data name="S09A2A8A9F66099F2" xml:space="preserve">
+    <value>插件大小调整</value>
+  </data>
+  <data name="S075AF6455647FEAC" xml:space="preserve">
+    <value>为每个插件单独设置界面缩放比例。</value>
+  </data>
+  <data name="SA9EB8FDCD61ACB42" xml:space="preserve">
+    <value>重置后将跟随 Dalamud 的缩放比例。固定尺寸的元素可能保持原样。</value>
+  </data>
+  <data name="SD5982D352F46EF81" xml:space="preserve">
+    <value>资源监视器</value>
+  </data>
+  <data name="S3EF3D2F74D860CD6" xml:space="preserve">
+    <value>跟踪插件绘制期间的托管内存分配。</value>
+  </data>
+  <data name="S548C440B7A3CB3A4" xml:space="preserve">
+    <value>分配的内存可能被释放。不含后台任务和原生内存。查看堆栈错误需开启 Dalamud 绘制跟踪。</value>
+  </data>
+  <data name="S8A00C40B1075DD21" xml:space="preserve">
+    <value>共享托管堆</value>
+  </data>
+  <data name="SBD8CA1692ED35D17" xml:space="preserve">
+    <value>绘制 KiB/秒</value>
+  </data>
+  <data name="SD2B6FE4A811B7B89" xml:space="preserve">
+    <value>峰值 KiB/秒</value>
+  </data>
+  <data name="SE14E909421192B76" xml:space="preserve">
+    <value>绘制 ms</value>
+  </data>
+  <data name="S3A0EC8EA0EF31CD0" xml:space="preserve">
+    <value>堆栈错误</value>
+  </data>
+  <data name="S8E3E5919CE3B5EE7" xml:space="preserve">
+    <value>绘制总计 MiB</value>
+  </data>
+  <data name="S961D8AAEFF369406" xml:space="preserve">
+    <value>完整 GC 后</value>
+  </data>
+  <data name="S0FF3A9A9EE25B608" xml:space="preserve">
+    <value>通过比较插件状态估算空闲时的内存占用。</value>
+  </data>
+  <data name="S5C6EC00F3B677274" xml:space="preserve">
+    <value>关闭插件窗口。等待 10 秒，启用或禁用一个插件，再等待 20 秒。关闭本窗口后仍会继续采样。游戏活动可能影响估算。</value>
+  </data>
+  <data name="S9D5EA257E8191642" xml:space="preserve">
+    <value>游戏专用内存</value>
+  </data>
+  <data name="S30A0CDF787DD7816" xml:space="preserve">
+    <value>估算内存</value>
+  </data>
+  <data name="S48AB7C24E98546B9" xml:space="preserve">
+    <value>已跳过比较</value>
+  </data>
+  <data name="SAD64129F5F507E7F" xml:space="preserve">
+    <value>上次测试</value>
+  </data>
+  <data name="SAD1FA4C1CD86BD1D" xml:space="preserve">
+    <value>Saucy 辅助</value>
+  </data>
+  <data name="SE5A2EBAE186B74D7" xml:space="preserve">
+    <value>使用 /saucy 时选中最近的 Cuff-a-Cur</value>
+  </data>
+  <data name="SCAD9EFEFD4C31481" xml:space="preserve">
+    <value>选中 Cuff-a-Cur 时打开 Saucy</value>
+  </data>
+  <data name="SDB09B7C91D687200" xml:space="preserve">
+    <value>正在等待 Saucy</value>
+  </data>
+  <data name="S9F9DC6B070615608" xml:space="preserve">
+    <value>Saucy 辅助不可用。请检查 Saucy 版本和日志。</value>
+  </data>
+  <data name="S621DB626793E101A" xml:space="preserve">
+    <value>选中 Cuff-a-Cur</value>
+  </data>
+  <data name="S3C12F6440F0AE64D" xml:space="preserve">
+    <value>需要 Saucy 2.2.4.0。两个选项可以同时使用。</value>
+  </data>
+  <data name="S41C0CDC1E4052D4F" xml:space="preserve">
+    <value>需要 Saucy。两个选项可以同时使用。</value>
+  </data>
 </root>

@@ -30716,4 +30716,88 @@ Il est préférable de le faire au rang 6 ou plus afin d’avoir accès aux ench
   <data name="S0CE47F46581FE139" xml:space="preserve">
     <value>Tester la récupération du dépôt</value>
   </data>
+  <data name="S8DD1F8F3E635FD59" xml:space="preserve">
+    <value>Tests du dépôt</value>
+  </data>
+  <data name="S09A2A8A9F66099F2" xml:space="preserve">
+    <value>Taille des plugins</value>
+  </data>
+  <data name="S075AF6455647FEAC" xml:space="preserve">
+    <value>Réglez l’échelle de l’interface de chaque plugin séparément.</value>
+  </data>
+  <data name="SA9EB8FDCD61ACB42" xml:space="preserve">
+    <value>Réinitialiser rétablit l’échelle de Dalamud. Les éléments de taille fixe peuvent rester inchangés.</value>
+  </data>
+  <data name="SD5982D352F46EF81" xml:space="preserve">
+    <value>Moniteur de ressources</value>
+  </data>
+  <data name="S3EF3D2F74D860CD6" xml:space="preserve">
+    <value>Suivre les allocations de mémoire managée pendant le rendu des plugins.</value>
+  </data>
+  <data name="S548C440B7A3CB3A4" xml:space="preserve">
+    <value>La mémoire allouée peut être libérée. Le travail en arrière-plan et la mémoire native sont exclus. Les erreurs de pile nécessitent le suivi du rendu de Dalamud.</value>
+  </data>
+  <data name="S8A00C40B1075DD21" xml:space="preserve">
+    <value>Tas managé partagé</value>
+  </data>
+  <data name="SBD8CA1692ED35D17" xml:space="preserve">
+    <value>Rendu Kio/s</value>
+  </data>
+  <data name="SD2B6FE4A811B7B89" xml:space="preserve">
+    <value>Pic Kio/s</value>
+  </data>
+  <data name="SE14E909421192B76" xml:space="preserve">
+    <value>Rendu ms</value>
+  </data>
+  <data name="S3A0EC8EA0EF31CD0" xml:space="preserve">
+    <value>Erreurs de pile</value>
+  </data>
+  <data name="S8E3E5919CE3B5EE7" xml:space="preserve">
+    <value>Total du rendu Mio</value>
+  </data>
+  <data name="S961D8AAEFF369406" xml:space="preserve">
+    <value>Après un GC complet</value>
+  </data>
+  <data name="S0FF3A9A9EE25B608" xml:space="preserve">
+    <value>Estimer la RAM au repos en comparant les états du plugin.</value>
+  </data>
+  <data name="S5C6EC00F3B677274" xml:space="preserve">
+    <value>Fermez les fenêtres des plugins. Attendez 10 secondes, activez ou désactivez un plugin puis attendez 20 secondes. La mesure continue après fermeture. L’activité du jeu peut modifier l’estimation.</value>
+  </data>
+  <data name="S9D5EA257E8191642" xml:space="preserve">
+    <value>RAM privée du jeu</value>
+  </data>
+  <data name="S30A0CDF787DD7816" xml:space="preserve">
+    <value>RAM estimée</value>
+  </data>
+  <data name="S48AB7C24E98546B9" xml:space="preserve">
+    <value>Comparaison ignorée</value>
+  </data>
+  <data name="SAD64129F5F507E7F" xml:space="preserve">
+    <value>Dernier test</value>
+  </data>
+  <data name="SAD1FA4C1CD86BD1D" xml:space="preserve">
+    <value>Assistant Saucy</value>
+  </data>
+  <data name="SE5A2EBAE186B74D7" xml:space="preserve">
+    <value>Cibler le Cuff-a-Cur le plus proche avec /saucy</value>
+  </data>
+  <data name="SCAD9EFEFD4C31481" xml:space="preserve">
+    <value>Ouvrir Saucy en ciblant Cuff-a-Cur</value>
+  </data>
+  <data name="SDB09B7C91D687200" xml:space="preserve">
+    <value>En attente de Saucy</value>
+  </data>
+  <data name="S9F9DC6B070615608" xml:space="preserve">
+    <value>Assistant Saucy indisponible. Vérifiez la version de Saucy et le journal.</value>
+  </data>
+  <data name="S621DB626793E101A" xml:space="preserve">
+    <value>Ciblage de Cuff-a-Cur</value>
+  </data>
+  <data name="S3C12F6440F0AE64D" xml:space="preserve">
+    <value>Nécessite Saucy 2.2.4.0. Les deux options sont compatibles.</value>
+  </data>
+  <data name="S41C0CDC1E4052D4F" xml:space="preserve">
+    <value>Nécessite Saucy. Les deux options peuvent être utilisées ensemble.</value>
+  </data>
 </root>

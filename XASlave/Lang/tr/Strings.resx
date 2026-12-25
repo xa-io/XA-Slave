@@ -30716,4 +30716,88 @@ Arsa tekliflerine erişebilmek için bunu 6. rütbe ve üzerindeyken yapmak en i
   <data name="S0CE47F46581FE139" xml:space="preserve">
     <value>Depodan veri almayı test et</value>
   </data>
+  <data name="S8DD1F8F3E635FD59" xml:space="preserve">
+    <value>Depo testi</value>
+  </data>
+  <data name="S09A2A8A9F66099F2" xml:space="preserve">
+    <value>Eklenti boyutu ayarı</value>
+  </data>
+  <data name="S075AF6455647FEAC" xml:space="preserve">
+    <value>Her eklentinin arayüz ölçeğini ayrı ayrı ayarlayın.</value>
+  </data>
+  <data name="SA9EB8FDCD61ACB42" xml:space="preserve">
+    <value>Sıfırlayınca Dalamud ölçeği kullanılır. Sabit boyutlu öğeler aynı kalabilir.</value>
+  </data>
+  <data name="SD5982D352F46EF81" xml:space="preserve">
+    <value>Kaynak izleyicisi</value>
+  </data>
+  <data name="S3EF3D2F74D860CD6" xml:space="preserve">
+    <value>Eklentilerin çizimi sırasında yönetilen bellek tahsislerini izle.</value>
+  </data>
+  <data name="S548C440B7A3CB3A4" xml:space="preserve">
+    <value>Ayrılan bellek serbest bırakılabilir. Arka plan işleri ve yerel bellek hariçtir. Yığın hataları için Dalamud çizim takibi gerekir.</value>
+  </data>
+  <data name="S8A00C40B1075DD21" xml:space="preserve">
+    <value>Paylaşılan yönetilen bellek</value>
+  </data>
+  <data name="SBD8CA1692ED35D17" xml:space="preserve">
+    <value>Çizim KiB/sn</value>
+  </data>
+  <data name="SD2B6FE4A811B7B89" xml:space="preserve">
+    <value>En yüksek KiB/sn</value>
+  </data>
+  <data name="SE14E909421192B76" xml:space="preserve">
+    <value>Çizim ms</value>
+  </data>
+  <data name="S3A0EC8EA0EF31CD0" xml:space="preserve">
+    <value>Yığın hataları</value>
+  </data>
+  <data name="S8E3E5919CE3B5EE7" xml:space="preserve">
+    <value>Çizim toplamı MiB</value>
+  </data>
+  <data name="S961D8AAEFF369406" xml:space="preserve">
+    <value>Tam GC sonrası</value>
+  </data>
+  <data name="S0FF3A9A9EE25B608" xml:space="preserve">
+    <value>Eklenti durumlarını karşılaştırarak boştaki RAM kullanımını tahmin et.</value>
+  </data>
+  <data name="S5C6EC00F3B677274" xml:space="preserve">
+    <value>Eklenti pencerelerini kapatın. 10 saniye bekleyin, bir eklentiyi açıp kapatmadan yalnızca durumunu değiştirin ve 20 saniye bekleyin. Pencere kapalıyken ölçüm sürer. Oyun etkinliği tahmini etkileyebilir.</value>
+  </data>
+  <data name="S9D5EA257E8191642" xml:space="preserve">
+    <value>Oyuna özel RAM</value>
+  </data>
+  <data name="S30A0CDF787DD7816" xml:space="preserve">
+    <value>Tahmini RAM</value>
+  </data>
+  <data name="S48AB7C24E98546B9" xml:space="preserve">
+    <value>Karşılaştırma atlandı</value>
+  </data>
+  <data name="SAD64129F5F507E7F" xml:space="preserve">
+    <value>Son test</value>
+  </data>
+  <data name="SAD1FA4C1CD86BD1D" xml:space="preserve">
+    <value>Saucy Yardımcısı</value>
+  </data>
+  <data name="SE5A2EBAE186B74D7" xml:space="preserve">
+    <value>/saucy ile en yakın Cuff-a-Cur makinesini hedefle</value>
+  </data>
+  <data name="SCAD9EFEFD4C31481" xml:space="preserve">
+    <value>Cuff-a-Cur hedeflendiğinde Saucy’yi aç</value>
+  </data>
+  <data name="SDB09B7C91D687200" xml:space="preserve">
+    <value>Saucy bekleniyor</value>
+  </data>
+  <data name="S9F9DC6B070615608" xml:space="preserve">
+    <value>Saucy Yardımcısı kullanılamıyor. Saucy sürümünü ve günlüğü kontrol edin.</value>
+  </data>
+  <data name="S621DB626793E101A" xml:space="preserve">
+    <value>Cuff-a-Cur hedefleme</value>
+  </data>
+  <data name="S3C12F6440F0AE64D" xml:space="preserve">
+    <value>Saucy 2.2.4.0 gerekir. İki seçenek birlikte kullanılabilir.</value>
+  </data>
+  <data name="S41C0CDC1E4052D4F" xml:space="preserve">
+    <value>Saucy gerekir. İki seçenek birlikte kullanılabilir.</value>
+  </data>
 </root>

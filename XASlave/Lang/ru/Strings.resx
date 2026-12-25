@@ -30716,4 +30716,88 @@ NamePlate готов + PlayerAvailable + не применяет действи�
   <data name="S0CE47F46581FE139" xml:space="preserve">
     <value>Проверить загрузку репозитория</value>
   </data>
+  <data name="S8DD1F8F3E635FD59" xml:space="preserve">
+    <value>Проверка репозитория</value>
+  </data>
+  <data name="S09A2A8A9F66099F2" xml:space="preserve">
+    <value>Размер плагинов</value>
+  </data>
+  <data name="S075AF6455647FEAC" xml:space="preserve">
+    <value>Настройте масштаб интерфейса каждого плагина отдельно.</value>
+  </data>
+  <data name="SA9EB8FDCD61ACB42" xml:space="preserve">
+    <value>Сброс возвращает масштаб Dalamud. Элементы с фиксированным размером могут не измениться.</value>
+  </data>
+  <data name="SD5982D352F46EF81" xml:space="preserve">
+    <value>Монитор ресурсов</value>
+  </data>
+  <data name="S3EF3D2F74D860CD6" xml:space="preserve">
+    <value>Отслеживать выделение управляемой памяти при отрисовке плагинов.</value>
+  </data>
+  <data name="S548C440B7A3CB3A4" xml:space="preserve">
+    <value>Выделенная память может освобождаться. Фоновые задачи и нативная память не учитываются. Для ошибок стека включите отслеживание отрисовки в Dalamud.</value>
+  </data>
+  <data name="S8A00C40B1075DD21" xml:space="preserve">
+    <value>Общая управляемая куча</value>
+  </data>
+  <data name="SBD8CA1692ED35D17" xml:space="preserve">
+    <value>Отрисовка КиБ/с</value>
+  </data>
+  <data name="SD2B6FE4A811B7B89" xml:space="preserve">
+    <value>Пик КиБ/с</value>
+  </data>
+  <data name="SE14E909421192B76" xml:space="preserve">
+    <value>Отрисовка мс</value>
+  </data>
+  <data name="S3A0EC8EA0EF31CD0" xml:space="preserve">
+    <value>Ошибки стека</value>
+  </data>
+  <data name="S8E3E5919CE3B5EE7" xml:space="preserve">
+    <value>Всего при отрисовке МиБ</value>
+  </data>
+  <data name="S961D8AAEFF369406" xml:space="preserve">
+    <value>После полной сборки мусора</value>
+  </data>
+  <data name="S0FF3A9A9EE25B608" xml:space="preserve">
+    <value>Оценка ОЗУ в простое по состояниям плагина.</value>
+  </data>
+  <data name="S5C6EC00F3B677274" xml:space="preserve">
+    <value>Закройте окна плагинов. Через 10 секунд включите или отключите один плагин и подождите 20 секунд. Замеры продолжаются при закрытом окне. Активность в игре может повлиять на оценку.</value>
+  </data>
+  <data name="S9D5EA257E8191642" xml:space="preserve">
+    <value>Частная ОЗУ игры</value>
+  </data>
+  <data name="S30A0CDF787DD7816" xml:space="preserve">
+    <value>Оценка ОЗУ</value>
+  </data>
+  <data name="S48AB7C24E98546B9" xml:space="preserve">
+    <value>Сравнение пропущено</value>
+  </data>
+  <data name="SAD64129F5F507E7F" xml:space="preserve">
+    <value>Последний тест</value>
+  </data>
+  <data name="SAD1FA4C1CD86BD1D" xml:space="preserve">
+    <value>Помощник Saucy</value>
+  </data>
+  <data name="SE5A2EBAE186B74D7" xml:space="preserve">
+    <value>Выбирать ближайший Cuff-a-Cur по команде /saucy</value>
+  </data>
+  <data name="SCAD9EFEFD4C31481" xml:space="preserve">
+    <value>Открывать Saucy при выборе Cuff-a-Cur</value>
+  </data>
+  <data name="SDB09B7C91D687200" xml:space="preserve">
+    <value>Ожидание Saucy</value>
+  </data>
+  <data name="S9F9DC6B070615608" xml:space="preserve">
+    <value>Помощник Saucy недоступен. Проверьте версию Saucy и журнал.</value>
+  </data>
+  <data name="S621DB626793E101A" xml:space="preserve">
+    <value>Выбор Cuff-a-Cur</value>
+  </data>
+  <data name="S3C12F6440F0AE64D" xml:space="preserve">
+    <value>Требуется Saucy 2.2.4.0. Обе функции можно включить одновременно.</value>
+  </data>
+  <data name="S41C0CDC1E4052D4F" xml:space="preserve">
+    <value>Требуется Saucy. Обе функции можно включить одновременно.</value>
+  </data>
 </root>

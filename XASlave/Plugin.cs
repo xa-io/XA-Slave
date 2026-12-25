@@ -211,6 +211,7 @@ public sealed class Plugin : IDalamudPlugin
     public readonly WindowSystem WindowSystem = new("XASlave");
     private SlaveWindow SlaveWindow { get; init; }
     private XagmanMiniWindow XagmanMiniWindow { get; init; }
+    internal ResourceMonitorWindow ResourceMonitor { get; }
     public UpdatesWindow UpdatesWindow { get; init; }
     public XAPeepWindow XAPeepWindow { get; init; }
     public NearbyPlayersWindow NearbyPlayersWindow { get; init; }
@@ -304,6 +305,8 @@ public sealed class Plugin : IDalamudPlugin
     internal PlayerObservationProvider PlayerObservations { get; init; }
     internal PlayerTargetingCoordinator PlayerTargeting { get; init; }
     public NearbyPlayersService NearbyPlayers { get; init; }
+    internal PluginSizeModifierService PluginSizeModifier { get; }
+    internal SaucyAssistService SaucyAssist { get; }
     public PeepingTomIntegrationService PeepingTomIntegration { get; init; }
     public PluginGuardService PluginGuard { get; init; }
     public ARealmRecordedIntegrationService ARealmRecordedIntegration { get; init; }
@@ -488,6 +491,9 @@ public sealed class Plugin : IDalamudPlugin
         PlayerTargeting = new PlayerTargetingCoordinator();
         XAPeep = new XAPeepService(Framework, ClientState, Condition, ObjectTable, GameGui, Log, SlaveDatabase, Configuration, PlayerObservations, PlayerTargeting);
         NearbyPlayers = new NearbyPlayersService(this, PlayerObservations, PlayerTargeting);
+        Configuration.PluginZoomPercent ??= new(StringComparer.OrdinalIgnoreCase);
+        PluginSizeModifier = new PluginSizeModifierService(Configuration);
+        SaucyAssist = new SaucyAssistService(Configuration);
         PeepingTomIntegration = new PeepingTomIntegrationService(PluginInterface, Framework, Log);
         Configuration.PluginGuardAdditionalPlugins = PluginGuardService.NormalizeAdditionalPlugins(Configuration.PluginGuardAdditionalPlugins);
         PluginGuard = new PluginGuardService(Configuration.PluginGuardAdditionalPlugins);
@@ -1298,6 +1304,8 @@ public sealed class Plugin : IDalamudPlugin
             if (Configuration.DisableThisEnabled)
                 PluginGuard.SetEnabled(true);
         });
+        QueueDeferredStartupAction(() => SaucyAssist.SetEnabled(Configuration.SaucyAssistEnabled));
+        QueueDeferredStartupAction(() => PluginSizeModifier.SetEnabled(Configuration.PluginSizeModifierEnabled));
         QueueDeferredStartupAction(() =>
         {
             if (Configuration.ForcePeepingTomEnabled && !PeepingTomIntegration.SetForceEnabled(true))
@@ -1330,6 +1338,9 @@ public sealed class Plugin : IDalamudPlugin
             }
         });
         PluginBuilder = new PluginBuilderService(this);
+        ResourceMonitor = new ResourceMonitorWindow(this);
+        WindowSystem.AddWindow(ResourceMonitor);
+        QueueDeferredStartupAction(() => ResourceMonitor.SetEnabled(Configuration.ResourceMonitorEnabled));
         SlaveWindow = new SlaveWindow(this);
         WindowSystem.AddWindow(SlaveWindow);
         SlaveWindow.InitializePluginBuilder(PluginBuilder);
@@ -1462,7 +1473,11 @@ public sealed class Plugin : IDalamudPlugin
         }).GetAwaiter().GetResult();
     }
 
-    private void PrepareLocalizedUi() => uiLocaleFonts?.BeginFrame();
+    private void PrepareLocalizedUi()
+    {
+        PluginSizeModifier.Refresh();
+        uiLocaleFonts?.BeginFrame();
+    }
 
     private void ObserveXAModHotkeyInput() => XAModHotkeys?.ObserveDraw();
 
@@ -2054,6 +2069,9 @@ public sealed class Plugin : IDalamudPlugin
         TryDispose("EscMenuBailout", EscMenuBailout);
         TryDispose("NearbyPlayers", NearbyPlayers);
         TryDispose("XAPeep", XAPeep);
+        TryDispose("ResourceMonitor", ResourceMonitor);
+        TryDispose("PluginSizeModifier", PluginSizeModifier);
+        TryDispose("SaucyAssist", SaucyAssist);
         TryDispose("PeepingTomIntegration", PeepingTomIntegration);
         TryDispose("PluginGuard", PluginGuard);
         TryDispose("ARealmRecordedIntegration", ARealmRecordedIntegration);
@@ -3352,6 +3370,12 @@ public sealed class Plugin : IDalamudPlugin
     {
         switch (key)
         {
+            case "plugin-size-modifier":
+                snapshot = JsonSerializer.SerializeToElement(Configuration.PluginZoomPercent, ToonModsPresetSerialization.JsonOptions);
+                return true;
+            case "saucy-assist":
+                snapshot = JsonSerializer.SerializeToElement(Configuration.SaucyAssist, ToonModsPresetSerialization.JsonOptions);
+                return true;
             case "disable-this":
                 snapshot = JsonSerializer.SerializeToElement(Configuration.PluginGuardAdditionalPlugins, ToonModsPresetSerialization.JsonOptions);
                 return true;
@@ -3770,6 +3794,18 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (modSettings == null || modSettings.Count == 0)
             return;
+
+        if (TryDeserializeXAModSettings(modSettings, "plugin-size-modifier", out Dictionary<string, int>? zoom) && zoom != null)
+        {
+            Configuration.PluginZoomPercent = new(StringComparer.OrdinalIgnoreCase);
+            foreach (var (id, percent) in zoom)
+                if (!string.IsNullOrWhiteSpace(id))
+                    Configuration.PluginZoomPercent[id] = Math.Clamp(percent, PluginSizeModifierService.Minimum, PluginSizeModifierService.Maximum);
+            PluginSizeModifier.Refresh(true);
+        }
+
+        if (TryDeserializeXAModSettings(modSettings, "saucy-assist", out SaucyAssistSettings? saucy) && saucy != null)
+            Configuration.SaucyAssist = saucy;
 
         if (TryDeserializeXAModSettings(modSettings, "disable-this", out List<string>? guardPlugins) && guardPlugins != null)
         {
@@ -5984,6 +6020,15 @@ public sealed class Plugin : IDalamudPlugin
             },
             applied => Configuration.GlobalCharacterListAnonymizeEnabled = applied,
             () => (Configuration.GlobalCharacterListAnonymizeEnabled ? global::XASlave.Localization.UiMessage.Key("S75D0374F3B1E4F74") : global::XASlave.Localization.UiMessage.Key("S75081B593D15CF6E")));
+        yield return new("resource-monitor", UiLocale.Native("SD5982D352F46EF81"), XAModsRestoreScope.Plugin,
+            () => Configuration.ResourceMonitorEnabled, ResourceMonitor.SetEnabled,
+            applied => Configuration.ResourceMonitorEnabled = applied, () => ResourceMonitor.Status);
+        yield return new("plugin-size-modifier", UiLocale.Native("S09A2A8A9F66099F2"), XAModsRestoreScope.Plugin,
+            () => Configuration.PluginSizeModifierEnabled, PluginSizeModifier.SetEnabled,
+            applied => Configuration.PluginSizeModifierEnabled = applied, () => PluginSizeModifier.Status);
+        yield return new("saucy-assist", UiLocale.Native("SAD1FA4C1CD86BD1D"), XAModsRestoreScope.Plugin,
+            () => Configuration.SaucyAssistEnabled, SaucyAssist.SetEnabled,
+            applied => Configuration.SaucyAssistEnabled = applied, () => SaucyAssist.Status);
         yield return new("force-peepingtom", global::XASlave.Localization.UiLocale.Native("SEFE91AA503DA1BAF"), XAModsRestoreScope.Plugin, () => Configuration.ForcePeepingTomEnabled, PeepingTomIntegration.SetForceEnabled, applied => Configuration.ForcePeepingTomEnabled = applied, () => PeepingTomIntegration.StatusTextMessage);
         yield return new("disable-this", global::XASlave.Localization.UiLocale.Native("S0678DE437AABA714"), XAModsRestoreScope.Plugin, () => Configuration.DisableThisEnabled, PluginGuard.SetEnabled, applied => Configuration.DisableThisEnabled = applied, () => PluginGuard.StatusTextMessage);
         yield return new("arealmrecorded-all-zones", global::XASlave.Localization.UiLocale.Native("S7BA474F5BFACF460"), XAModsRestoreScope.Plugin, () => Configuration.ARealmRecordedAllZonesEnabled, value =>
@@ -6633,5 +6678,5 @@ public sealed class Plugin : IDalamudPlugin
 
 internal static class BuildInfo
 {
-    public const string Version = "0.0.0.79";
+    public const string Version = "0.0.0.80";
 }

@@ -15,10 +15,19 @@ namespace XASlave.Windows;
 
 public partial class SlaveWindow
 {
-    private Task<(bool Success, string Report)>? repoPullTest;
+    private Task<(bool Success, string Report)>? mainRepoPullTest;
+    private Task<(bool Success, string Report)>? subdomainRepoPullTest;
 
     private void DrawRepoPullTest()
     {
+        DrawRepoEndpoint(AethertekRepoUrl, ref mainRepoPullTest);
+        ImGui.Separator();
+        DrawRepoEndpoint("https://repo.aethertek.io/x.json", ref subdomainRepoPullTest);
+    }
+
+    private void DrawRepoEndpoint(string url, ref Task<(bool Success, string Report)>? repoPullTest)
+    {
+        using var scope = Dalamud.Interface.Utility.Raii.ImRaii.PushId(url);
         var pending = repoPullTest is { IsCompleted: false };
         ImGui.BeginDisabled(pending);
         var clicked = UiNative.Button(UiLocale.Native("S0CE47F46581FE139") + "##xaAbuseRepoPull");
@@ -26,11 +35,11 @@ public partial class SlaveWindow
         if (clicked && !pending)
         {
             var token = workerCts.Token;
-            repoPullTest = Task.Run(() => TestRepoPullAsync(token), token);
+            repoPullTest = Task.Run(() => TestRepoPullAsync(url, token), token);
         }
 
         ImGui.SameLine();
-        ImGui.TextUnformatted(AethertekRepoUrl);
+        ImGui.TextUnformatted(url);
         if (repoPullTest is not { IsCompletedSuccessfully: true } completed)
         {
             if (repoPullTest is { IsCompleted: false })
@@ -52,12 +61,12 @@ public partial class SlaveWindow
     }
 
     // Keep diagnostic lines in English for support. Never include cookies, response bodies or redirect queries.
-    private static async Task<(bool Success, string Report)> TestRepoPullAsync(CancellationToken stop)
+    private static async Task<(bool Success, string Report)> TestRepoPullAsync(string url, CancellationToken stop)
     {
         var timer = Stopwatch.StartNew();
         var log = new StringBuilder();
         log.AppendLine($"UTC {DateTimeOffset.UtcNow:O}");
-        log.AppendLine($"GET {AethertekRepoUrl}");
+        log.AppendLine($"GET {url}");
         var success = false;
         try
         {
@@ -68,7 +77,7 @@ public partial class SlaveWindow
                 AutomaticDecompression = DecompressionMethods.All,
                 UseCookies = false,
             }) { MaxResponseContentBufferSize = 4 * 1024 * 1024 };
-            using var request = new HttpRequestMessage(HttpMethod.Get, AethertekRepoUrl);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
             var version = typeof(Dalamud.Plugin.IDalamudPlugin).Assembly.GetName().Version;
             request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Dalamud", version!.ToString()));
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -76,7 +85,7 @@ public partial class SlaveWindow
             log.AppendLine($"User-Agent: {request.Headers.UserAgent}");
             using var response = await client.SendAsync(request, timeout.Token).ConfigureAwait(false);
             log.AppendLine($"HTTP/{response.Version} {(int)response.StatusCode} {response.StatusCode}");
-            if (response.RequestMessage?.RequestUri is { } final && final.AbsoluteUri != AethertekRepoUrl)
+            if (response.RequestMessage?.RequestUri is { } final && final.AbsoluteUri != url)
                 log.AppendLine($"Redirect host: {final.Host}");
             foreach (var name in new[] { "Date", "Server", "CF-Ray", "X-Request-ID", "Retry-After", "X-Cache" })
             {

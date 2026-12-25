@@ -30716,4 +30716,88 @@ Nên làm khi FC cấp 6 trở lên để có quyền đấu giá lô đất.</v
   <data name="S0CE47F46581FE139" xml:space="preserve">
     <value>Kiểm tra tải kho lưu trữ</value>
   </data>
+  <data name="S8DD1F8F3E635FD59" xml:space="preserve">
+    <value>Kiểm tra kho lưu trữ</value>
+  </data>
+  <data name="S09A2A8A9F66099F2" xml:space="preserve">
+    <value>Điều chỉnh kích thước plugin</value>
+  </data>
+  <data name="S075AF6455647FEAC" xml:space="preserve">
+    <value>Đặt tỷ lệ giao diện riêng cho từng plugin.</value>
+  </data>
+  <data name="SA9EB8FDCD61ACB42" xml:space="preserve">
+    <value>Đặt lại để dùng tỷ lệ của Dalamud. Các thành phần có kích thước cố định có thể không thay đổi.</value>
+  </data>
+  <data name="SD5982D352F46EF81" xml:space="preserve">
+    <value>Trình giám sát tài nguyên</value>
+  </data>
+  <data name="S3EF3D2F74D860CD6" xml:space="preserve">
+    <value>Theo dõi cấp phát bộ nhớ được quản lý khi vẽ plugin.</value>
+  </data>
+  <data name="S548C440B7A3CB3A4" xml:space="preserve">
+    <value>Bộ nhớ đã cấp phát có thể được giải phóng. Không tính tác vụ nền và bộ nhớ gốc. Cần bật theo dõi kết xuất của Dalamud để xem lỗi ngăn xếp.</value>
+  </data>
+  <data name="S8A00C40B1075DD21" xml:space="preserve">
+    <value>Vùng nhớ được quản lý dùng chung</value>
+  </data>
+  <data name="SBD8CA1692ED35D17" xml:space="preserve">
+    <value>Vẽ KiB/giây</value>
+  </data>
+  <data name="SD2B6FE4A811B7B89" xml:space="preserve">
+    <value>Đỉnh KiB/giây</value>
+  </data>
+  <data name="SE14E909421192B76" xml:space="preserve">
+    <value>Vẽ ms</value>
+  </data>
+  <data name="S3A0EC8EA0EF31CD0" xml:space="preserve">
+    <value>Lỗi ngăn xếp</value>
+  </data>
+  <data name="S8E3E5919CE3B5EE7" xml:space="preserve">
+    <value>Tổng khi vẽ MiB</value>
+  </data>
+  <data name="S961D8AAEFF369406" xml:space="preserve">
+    <value>Sau GC toàn phần</value>
+  </data>
+  <data name="S0FF3A9A9EE25B608" xml:space="preserve">
+    <value>Ước tính RAM khi nhàn rỗi bằng cách so sánh trạng thái plugin.</value>
+  </data>
+  <data name="S5C6EC00F3B677274" xml:space="preserve">
+    <value>Đóng cửa sổ plugin. Chờ 10 giây, bật hoặc tắt một plugin rồi chờ 20 giây. Việc đo vẫn tiếp tục khi đóng cửa sổ. Hoạt động trong trò chơi có thể ảnh hưởng đến kết quả.</value>
+  </data>
+  <data name="S9D5EA257E8191642" xml:space="preserve">
+    <value>RAM riêng của trò chơi</value>
+  </data>
+  <data name="S30A0CDF787DD7816" xml:space="preserve">
+    <value>RAM ước tính</value>
+  </data>
+  <data name="S48AB7C24E98546B9" xml:space="preserve">
+    <value>Đã bỏ qua so sánh</value>
+  </data>
+  <data name="SAD64129F5F507E7F" xml:space="preserve">
+    <value>Lần đo cuối</value>
+  </data>
+  <data name="SAD1FA4C1CD86BD1D" xml:space="preserve">
+    <value>Trợ lý Saucy</value>
+  </data>
+  <data name="SE5A2EBAE186B74D7" xml:space="preserve">
+    <value>Chọn Cuff-a-Cur gần nhất bằng /saucy</value>
+  </data>
+  <data name="SCAD9EFEFD4C31481" xml:space="preserve">
+    <value>Mở Saucy khi chọn Cuff-a-Cur</value>
+  </data>
+  <data name="SDB09B7C91D687200" xml:space="preserve">
+    <value>Đang chờ Saucy</value>
+  </data>
+  <data name="S9F9DC6B070615608" xml:space="preserve">
+    <value>Trợ lý Saucy không khả dụng. Kiểm tra phiên bản Saucy và nhật ký.</value>
+  </data>
+  <data name="S621DB626793E101A" xml:space="preserve">
+    <value>Chọn Cuff-a-Cur</value>
+  </data>
+  <data name="S3C12F6440F0AE64D" xml:space="preserve">
+    <value>Cần Saucy 2.2.4.0. Có thể dùng cả hai tùy chọn cùng lúc.</value>
+  </data>
+  <data name="S41C0CDC1E4052D4F" xml:space="preserve">
+    <value>Cần Saucy. Có thể dùng cả hai tùy chọn cùng lúc.</value>
+  </data>
 </root>

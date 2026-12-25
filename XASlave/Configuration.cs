@@ -665,6 +665,11 @@ public class Configuration : IPluginConfiguration
     public float XAPeepTargeterDotSize { get; set; } = 4f;
     public bool MoveableAfterDeathEnabled { get; set; } = false;
     public List<ToonModSavedList> ToonModsSavedLists { get; set; } = new();
+    public bool ResourceMonitorEnabled { get; set; }
+    public bool PluginSizeModifierEnabled { get; set; }
+    public Dictionary<string, int> PluginZoomPercent { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool SaucyAssistEnabled { get; set; }
+    public SaucyAssistSettings SaucyAssist { get; set; } = new();
     public bool ForcePeepingTomEnabled { get; set; } = false;
     public bool DisableThisEnabled { get; set; } = false;
     public List<string> PluginGuardAdditionalPlugins { get; set; } = new();

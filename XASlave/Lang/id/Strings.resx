@@ -30716,4 +30716,88 @@ Sebaiknya lakukan saat pangkat Anda 6+ agar memiliki akses penawaran plot.</valu
   <data name="S0CE47F46581FE139" xml:space="preserve">
     <value>Uji pengambilan repositori</value>
   </data>
+  <data name="S8DD1F8F3E635FD59" xml:space="preserve">
+    <value>Pengujian repositori</value>
+  </data>
+  <data name="S09A2A8A9F66099F2" xml:space="preserve">
+    <value>Pengubah ukuran plugin</value>
+  </data>
+  <data name="S075AF6455647FEAC" xml:space="preserve">
+    <value>Atur skala antarmuka setiap plugin secara terpisah.</value>
+  </data>
+  <data name="SA9EB8FDCD61ACB42" xml:space="preserve">
+    <value>Atur ulang untuk mengikuti skala Dalamud. Ukuran elemen tetap mungkin tidak berubah.</value>
+  </data>
+  <data name="SD5982D352F46EF81" xml:space="preserve">
+    <value>Pemantau sumber daya</value>
+  </data>
+  <data name="S3EF3D2F74D860CD6" xml:space="preserve">
+    <value>Pantau alokasi memori terkelola saat plugin digambar.</value>
+  </data>
+  <data name="S548C440B7A3CB3A4" xml:space="preserve">
+    <value>Memori yang dialokasikan dapat dibebaskan. Proses latar dan memori asli tidak dihitung. Kesalahan tumpukan memerlukan pelacakan gambar Dalamud.</value>
+  </data>
+  <data name="S8A00C40B1075DD21" xml:space="preserve">
+    <value>Heap terkelola bersama</value>
+  </data>
+  <data name="SBD8CA1692ED35D17" xml:space="preserve">
+    <value>Gambar KiB/dtk</value>
+  </data>
+  <data name="SD2B6FE4A811B7B89" xml:space="preserve">
+    <value>Puncak KiB/dtk</value>
+  </data>
+  <data name="SE14E909421192B76" xml:space="preserve">
+    <value>Gambar md</value>
+  </data>
+  <data name="S3A0EC8EA0EF31CD0" xml:space="preserve">
+    <value>Kesalahan tumpukan</value>
+  </data>
+  <data name="S8E3E5919CE3B5EE7" xml:space="preserve">
+    <value>Total gambar MiB</value>
+  </data>
+  <data name="S961D8AAEFF369406" xml:space="preserve">
+    <value>Setelah GC penuh</value>
+  </data>
+  <data name="S0FF3A9A9EE25B608" xml:space="preserve">
+    <value>Perkirakan RAM saat siaga dengan membandingkan status plugin.</value>
+  </data>
+  <data name="S5C6EC00F3B677274" xml:space="preserve">
+    <value>Tutup jendela plugin. Tunggu 10 detik, aktifkan atau nonaktifkan satu plugin, lalu tunggu 20 detik. Pengukuran berlanjut saat jendela ditutup. Aktivitas game dapat memengaruhi perkiraan.</value>
+  </data>
+  <data name="S9D5EA257E8191642" xml:space="preserve">
+    <value>RAM privat game</value>
+  </data>
+  <data name="S30A0CDF787DD7816" xml:space="preserve">
+    <value>Perkiraan RAM</value>
+  </data>
+  <data name="S48AB7C24E98546B9" xml:space="preserve">
+    <value>Perbandingan dilewati</value>
+  </data>
+  <data name="SAD64129F5F507E7F" xml:space="preserve">
+    <value>Tes terakhir</value>
+  </data>
+  <data name="SAD1FA4C1CD86BD1D" xml:space="preserve">
+    <value>Asisten Saucy</value>
+  </data>
+  <data name="SE5A2EBAE186B74D7" xml:space="preserve">
+    <value>Targetkan Cuff-a-Cur terdekat dengan /saucy</value>
+  </data>
+  <data name="SCAD9EFEFD4C31481" xml:space="preserve">
+    <value>Buka Saucy saat menargetkan Cuff-a-Cur</value>
+  </data>
+  <data name="SDB09B7C91D687200" xml:space="preserve">
+    <value>Menunggu Saucy</value>
+  </data>
+  <data name="S9F9DC6B070615608" xml:space="preserve">
+    <value>Asisten Saucy tidak tersedia. Periksa versi Saucy dan log.</value>
+  </data>
+  <data name="S621DB626793E101A" xml:space="preserve">
+    <value>Penargetan Cuff-a-Cur</value>
+  </data>
+  <data name="S3C12F6440F0AE64D" xml:space="preserve">
+    <value>Memerlukan Saucy 2.2.4.0. Kedua opsi dapat digunakan bersamaan.</value>
+  </data>
+  <data name="S41C0CDC1E4052D4F" xml:space="preserve">
+    <value>Memerlukan Saucy. Kedua opsi dapat digunakan bersamaan.</value>
+  </data>
 </root>

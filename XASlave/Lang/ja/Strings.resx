@@ -30716,4 +30716,88 @@ xafuncのDoNavFlySequenceXAのロジック（Player.CanFly確認）と同じで�
   <data name="S0CE47F46581FE139" xml:space="preserve">
     <value>リポジトリの取得をテスト</value>
   </data>
+  <data name="S8DD1F8F3E635FD59" xml:space="preserve">
+    <value>リポジトリのテスト</value>
+  </data>
+  <data name="S09A2A8A9F66099F2" xml:space="preserve">
+    <value>プラグインのサイズ調整</value>
+  </data>
+  <data name="S075AF6455647FEAC" xml:space="preserve">
+    <value>プラグインごとにUIの倍率を設定します。</value>
+  </data>
+  <data name="SA9EB8FDCD61ACB42" xml:space="preserve">
+    <value>リセットするとDalamudの倍率に戻ります。固定サイズの要素は変わらない場合があります。</value>
+  </data>
+  <data name="SD5982D352F46EF81" xml:space="preserve">
+    <value>リソースモニター</value>
+  </data>
+  <data name="S3EF3D2F74D860CD6" xml:space="preserve">
+    <value>プラグインの描画中に割り当てられたマネージドメモリを追跡します。</value>
+  </data>
+  <data name="S548C440B7A3CB3A4" xml:space="preserve">
+    <value>割り当てたメモリは解放される場合があります。バックグラウンド処理とネイティブメモリは対象外です。スタックエラーの表示にはDalamudの描画計測が必要です。</value>
+  </data>
+  <data name="S8A00C40B1075DD21" xml:space="preserve">
+    <value>共有マネージドヒープ</value>
+  </data>
+  <data name="SBD8CA1692ED35D17" xml:space="preserve">
+    <value>描画 KiB/秒</value>
+  </data>
+  <data name="SD2B6FE4A811B7B89" xml:space="preserve">
+    <value>最大 KiB/秒</value>
+  </data>
+  <data name="SE14E909421192B76" xml:space="preserve">
+    <value>描画 ms</value>
+  </data>
+  <data name="S3A0EC8EA0EF31CD0" xml:space="preserve">
+    <value>スタックエラー</value>
+  </data>
+  <data name="S8E3E5919CE3B5EE7" xml:space="preserve">
+    <value>描画合計 MiB</value>
+  </data>
+  <data name="S961D8AAEFF369406" xml:space="preserve">
+    <value>フルGC後</value>
+  </data>
+  <data name="S0FF3A9A9EE25B608" xml:space="preserve">
+    <value>プラグインの状態を比較して待機時のRAM使用量を推定します。</value>
+  </data>
+  <data name="S5C6EC00F3B677274" xml:space="preserve">
+    <value>プラグインのウィンドウを閉じて10秒待ち、1つだけ有効または無効にして20秒待ちます。このウィンドウを閉じても測定は続きます。ゲーム内の動作が推定値に影響する場合があります。</value>
+  </data>
+  <data name="S9D5EA257E8191642" xml:space="preserve">
+    <value>ゲームの専用RAM</value>
+  </data>
+  <data name="S30A0CDF787DD7816" xml:space="preserve">
+    <value>推定RAM</value>
+  </data>
+  <data name="S48AB7C24E98546B9" xml:space="preserve">
+    <value>比較をスキップ</value>
+  </data>
+  <data name="SAD64129F5F507E7F" xml:space="preserve">
+    <value>前回の測定</value>
+  </data>
+  <data name="SAD1FA4C1CD86BD1D" xml:space="preserve">
+    <value>Saucyアシスト</value>
+  </data>
+  <data name="SE5A2EBAE186B74D7" xml:space="preserve">
+    <value>/saucy で最寄りのカフ ア カーをターゲット</value>
+  </data>
+  <data name="SCAD9EFEFD4C31481" xml:space="preserve">
+    <value>カフ ア カーをターゲット時にSaucyを開く</value>
+  </data>
+  <data name="SDB09B7C91D687200" xml:space="preserve">
+    <value>Saucyを待機中</value>
+  </data>
+  <data name="S9F9DC6B070615608" xml:space="preserve">
+    <value>Saucyアシストを利用できません。Saucyのバージョンとログを確認してください。</value>
+  </data>
+  <data name="S621DB626793E101A" xml:space="preserve">
+    <value>カフ ア カーのターゲット設定</value>
+  </data>
+  <data name="S3C12F6440F0AE64D" xml:space="preserve">
+    <value>Saucy 2.2.4.0 が必要です。両方の設定を同時に使えます。</value>
+  </data>
+  <data name="S41C0CDC1E4052D4F" xml:space="preserve">
+    <value>Saucy が必要です。両方の設定を同時に使えます。</value>
+  </data>
 </root>
