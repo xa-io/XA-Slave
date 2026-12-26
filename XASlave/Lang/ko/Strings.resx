@@ -30800,4 +30800,19 @@ xafunc의 DoNavFlySequenceXA 논리와 같습니다(Player.CanFly 확인).</valu
   <data name="S41C0CDC1E4052D4F" xml:space="preserve">
     <value>Saucy가 필요합니다. 두 옵션을 함께 사용할 수 있습니다.</value>
   </data>
+  <data name="S211FA4C5D75B8418" xml:space="preserve">
+    <value>충분</value>
+  </data>
+  <data name="S599F6FCA8915CB35" xml:space="preserve">
+    <value>가득 참 / 교대</value>
+  </data>
+  <data name="SE674447337E83C13" xml:space="preserve">
+    <value>사용 가능</value>
+  </data>
+  <data name="SCE0CC8415D939A3A" xml:space="preserve">
+    <value>여유 부족</value>
+  </data>
+  <data name="SCA57F7A4DA7EC5D2" xml:space="preserve">
+    <value>부족</value>
+  </data>
 </root>

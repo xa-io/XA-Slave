@@ -30800,4 +30800,19 @@ Najlepiej zrobić to przy randze 6+, aby mieć dostęp do licytowania działek.<
   <data name="S41C0CDC1E4052D4F" xml:space="preserve">
     <value>Wymaga Saucy. Obie opcje mogą działać jednocześnie.</value>
   </data>
+  <data name="S211FA4C5D75B8418" xml:space="preserve">
+    <value>Wystarczająco</value>
+  </data>
+  <data name="S599F6FCA8915CB35" xml:space="preserve">
+    <value>Pełny / Zmiana</value>
+  </data>
+  <data name="SE674447337E83C13" xml:space="preserve">
+    <value>Dostępny</value>
+  </data>
+  <data name="SCE0CC8415D939A3A" xml:space="preserve">
+    <value>Mało miejsca</value>
+  </data>
+  <data name="SCA57F7A4DA7EC5D2" xml:space="preserve">
+    <value>Za mało</value>
+  </data>
 </root>

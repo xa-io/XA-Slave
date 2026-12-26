@@ -30800,4 +30800,19 @@ Am besten erfolgt dies ab FG-Rang 6, damit Grundstücksgebote verfügbar sind.</
   <data name="S41C0CDC1E4052D4F" xml:space="preserve">
     <value>Erfordert Saucy. Beide Optionen können zusammen verwendet werden.</value>
   </data>
+  <data name="S211FA4C5D75B8418" xml:space="preserve">
+    <value>Ausreichend</value>
+  </data>
+  <data name="S599F6FCA8915CB35" xml:space="preserve">
+    <value>Voll / Wechsel</value>
+  </data>
+  <data name="SE674447337E83C13" xml:space="preserve">
+    <value>Verfügbar</value>
+  </data>
+  <data name="SCE0CC8415D939A3A" xml:space="preserve">
+    <value>Knapp</value>
+  </data>
+  <data name="SCA57F7A4DA7EC5D2" xml:space="preserve">
+    <value>Unzureichend</value>
+  </data>
 </root>

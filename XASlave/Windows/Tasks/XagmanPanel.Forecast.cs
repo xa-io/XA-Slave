@@ -1158,7 +1158,8 @@ public partial class SlaveWindow
             ? xagmanTonyRunList.Where(key => !plugin.TaskRunner.FailedCharacters.Contains(key))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList()
             : selectedTonys.Select(entry => entry.CharacterNameWorld).ToList();
-        var tonySnapshots = BuildXagmanForecastInventorySnapshots(tonyKeys, definitions);
+        // Saved Tony inventory remains useful for estimates even after a long absence.
+        var tonySnapshots = BuildXagmanForecastInventorySnapshots(tonyKeys, definitions, allowAgedTonyInventory: true);
         var groupOwnerCounts = forecasts
             .SelectMany(forecast => forecast.SelectedOwnerKeys ?? new List<string>())
             .Where(key => !string.IsNullOrWhiteSpace(key))
@@ -1540,7 +1541,8 @@ public partial class SlaveWindow
 
     private Dictionary<string, XagmanForecastInventorySnapshot> BuildXagmanForecastInventorySnapshots(
         IReadOnlyCollection<string> characterKeys,
-        IReadOnlyCollection<XagmanForecastItemDefinition> definitions)
+        IReadOnlyCollection<XagmanForecastItemDefinition> definitions,
+        bool allowAgedTonyInventory = false)
     {
         var snapshots = new Dictionary<string, XagmanForecastInventorySnapshot>(StringComparer.OrdinalIgnoreCase);
         var remoteKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1558,7 +1560,7 @@ public partial class SlaveWindow
             if (databaseAvailable
                 && TryGetXagmanForecastCharacterInfo(characterKey, out var info)
                 && info.MainInventoryTotalSlots > 0
-                && IsXagmanTradeCapacityInventorySnapshotFresh(info, DateTime.UtcNow))
+                && IsXagmanInventoryTimestampUsable(info, DateTime.UtcNow, allowAgedTonyInventory))
             {
                 snapshot.IsKnown = true;
                 var age = DateTime.UtcNow - info.XaDatabaseSnapshotUpdatedUtc;
@@ -1865,11 +1867,14 @@ public partial class SlaveWindow
     }
 
     private static bool IsXagmanTradeCapacityInventorySnapshotFresh(ReloggerCharacterData info, DateTime now)
+        => IsXagmanInventoryTimestampUsable(info, now, allowAgedTonyInventory: false);
+
+    private static bool IsXagmanInventoryTimestampUsable(ReloggerCharacterData info, DateTime now, bool allowAgedTonyInventory)
     {
         if (info.XaDatabaseSnapshotUpdatedUtc <= DateTime.MinValue)
             return false;
         var ageDays = (now - info.XaDatabaseSnapshotUpdatedUtc).TotalDays;
-        return ageDays >= -5.0 / 1440 && ageDays <= XagmanTradeCapacityInventoryMaxAgeDays;
+        return ageDays >= -5.0 / 1440 && (allowAgedTonyInventory || ageDays <= XagmanTradeCapacityInventoryMaxAgeDays);
     }
 
     private int GetXagmanForecastStackSize(uint itemId, int fallback = 1)
@@ -2380,7 +2385,7 @@ public partial class SlaveWindow
             || group.UnknownTonyCount > 0;
         var collectionShortage = group.Rotation.ExtraTonys;
         DrawXagmanRotation(view, group);
-        inputUncertainty |= group.Rotation.Missing || group.Rotation.Old || group.Rotation.Uncertain;
+        inputUncertainty |= group.Rotation.Missing || group.Rotation.Uncertain;
         if (!view.ServerMatching && group.FixedWorldRegionCapacities.Count > 0)
             DrawXagmanFixedWorldRegionCapacities(group, inputUncertainty);
 

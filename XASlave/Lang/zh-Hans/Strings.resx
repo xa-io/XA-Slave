@@ -30800,4 +30800,19 @@ NamePlate就绪 + PlayerAvailable + 未在咏唱 + 未在战斗。</value>
   <data name="S41C0CDC1E4052D4F" xml:space="preserve">
     <value>需要 Saucy。两个选项可以同时使用。</value>
   </data>
+  <data name="S211FA4C5D75B8418" xml:space="preserve">
+    <value>充足</value>
+  </data>
+  <data name="S599F6FCA8915CB35" xml:space="preserve">
+    <value>已满 / 轮换</value>
+  </data>
+  <data name="SE674447337E83C13" xml:space="preserve">
+    <value>可用</value>
+  </data>
+  <data name="SCE0CC8415D939A3A" xml:space="preserve">
+    <value>余量紧张</value>
+  </data>
+  <data name="SCA57F7A4DA7EC5D2" xml:space="preserve">
+    <value>不足</value>
+  </data>
 </root>

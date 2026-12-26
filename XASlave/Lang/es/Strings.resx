@@ -30800,4 +30800,19 @@ Es mejor hacerlo a partir del rango 6 para tener acceso a las pujas por parcelas
   <data name="S41C0CDC1E4052D4F" xml:space="preserve">
     <value>Requiere Saucy. Puedes usar ambas opciones a la vez.</value>
   </data>
+  <data name="S211FA4C5D75B8418" xml:space="preserve">
+    <value>Suficiente</value>
+  </data>
+  <data name="S599F6FCA8915CB35" xml:space="preserve">
+    <value>Lleno / En rotación</value>
+  </data>
+  <data name="SE674447337E83C13" xml:space="preserve">
+    <value>Disponible</value>
+  </data>
+  <data name="SCE0CC8415D939A3A" xml:space="preserve">
+    <value>Ajustado</value>
+  </data>
+  <data name="SCA57F7A4DA7EC5D2" xml:space="preserve">
+    <value>Insuficiente</value>
+  </data>
 </root>

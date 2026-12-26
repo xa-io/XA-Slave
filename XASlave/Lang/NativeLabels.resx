@@ -31350,4 +31350,19 @@ It's best to do this when you're rank 6+ so you have access to plot bidding.</va
   <data name="S41C0CDC1E4052D4F" xml:space="preserve">
     <value>Requires Saucy. Both options can be used together.</value>
   </data>
+  <data name="S211FA4C5D75B8418" xml:space="preserve">
+    <value>Sufficient</value>
+  </data>
+  <data name="S599F6FCA8915CB35" xml:space="preserve">
+    <value>Full / Rotating</value>
+  </data>
+  <data name="SE674447337E83C13" xml:space="preserve">
+    <value>Available</value>
+  </data>
+  <data name="SCE0CC8415D939A3A" xml:space="preserve">
+    <value>Tight</value>
+  </data>
+  <data name="SCA57F7A4DA7EC5D2" xml:space="preserve">
+    <value>Insufficient</value>
+  </data>
 </root>

@@ -49,6 +49,7 @@ public sealed class XagmanPeerService : IDisposable
     // Sequential ping scheduling to prevent message overlap
     private readonly object pingScheduleLock = new();
     private readonly Queue<string> pingQueue = new();
+    private readonly HashSet<string> pendingPingTargets = new(StringComparer.OrdinalIgnoreCase);
     private Task? pingSchedulerTask;
     private bool isPingSchedulerRunning;
     private DateTime lastPingSent = DateTime.MinValue;
@@ -226,7 +227,7 @@ public sealed class XagmanPeerService : IDisposable
         lock (pingScheduleLock)
         {
             pingQueue.Clear();
-            isPingSchedulerRunning = false;
+            pendingPingTargets.Clear();
         }
 
         Interlocked.Exchange(ref registerSendRequested, 0);
@@ -353,8 +354,8 @@ public sealed class XagmanPeerService : IDisposable
         // Clean up ping scheduler
         lock (pingScheduleLock)
         {
-            isPingSchedulerRunning = false;
             pingQueue.Clear();
+            pendingPingTargets.Clear();
         }
 
         try
@@ -562,7 +563,7 @@ public sealed class XagmanPeerService : IDisposable
         finally
         {
             RemoveHubSession(session);
-            await BroadcastPeerListsAsync(cancellationToken).ConfigureAwait(false);
+            QueuePeerLists(cancellationToken);
         }
     }
 
@@ -600,7 +601,7 @@ public sealed class XagmanPeerService : IDisposable
                     }
                 }
 
-                await BroadcastPeerListsAsync(cancellationToken).ConfigureAwait(false);
+                QueuePeerLists(cancellationToken);
                 break;
 
             case XagmanPeerMessageTypes.StartTask:
@@ -739,68 +740,58 @@ public sealed class XagmanPeerService : IDisposable
             && directive.ParticipantInstanceIds.Contains(targetInstanceId, StringComparer.OrdinalIgnoreCase);
     }
 
-    private async Task BroadcastPeerListsAsync(CancellationToken cancellationToken)
+    private void QueuePeerLists(CancellationToken cancellationToken)
     {
-        if (!started || isDisposed)
-            return;
-
-        List<(HubClientSession Session, XagmanPeerPresence Presence)> recipients;
+        string[] targets;
         lock (hubLock)
-        {
-            recipients = hubSessions.Values
-                .Where(session => session.Presence != null)
-                .Select(session => (Session: session, Presence: ClonePresence(session.Presence!)))
-                .ToList();
-        }
+            targets = hubSessions.Keys.ToArray();
 
-        // Schedule sequential pings to prevent message overlap
         lock (pingScheduleLock)
         {
-            foreach (var (session, presence) in recipients)
-            {
-                pingQueue.Enqueue(presence.InstanceId);
-            }
+            if (!started || isDisposed || cancellationToken.IsCancellationRequested)
+                return;
 
-            // Start ping scheduler if not already running
-            if (!isPingSchedulerRunning)
-            {
-                isPingSchedulerRunning = true;
-                pingSchedulerTask = Task.Run(() => PingSchedulerLoop(cancellationToken));
-            }
+            // SendPingToTarget reads the latest state. One pending refresh per recipient is enough.
+            foreach (var target in targets)
+                if (pendingPingTargets.Add(target))
+                    pingQueue.Enqueue(target);
+
+            StartPingSchedulerLocked(cancellationToken);
         }
+    }
+
+    private void StartPingSchedulerLocked(CancellationToken cancellationToken)
+    {
+        if (isPingSchedulerRunning || pingQueue.Count == 0 || !started || isDisposed || cancellationToken.IsCancellationRequested)
+            return;
+
+        isPingSchedulerRunning = true;
+        pingSchedulerTask = Task.Run(() => PingSchedulerLoop(cancellationToken));
     }
 
     private async Task PingSchedulerLoop(CancellationToken cancellationToken)
     {
         try
         {
-            while (!cancellationToken.IsCancellationRequested && pingQueue.Count > 0)
+            while (!cancellationToken.IsCancellationRequested)
             {
-                string? targetInstanceId = null;
-
+                string targetInstanceId;
                 lock (pingScheduleLock)
                 {
-                    if (pingQueue.Count > 0)
-                        targetInstanceId = pingQueue.Dequeue();
-                    else
-                    {
-                        isPingSchedulerRunning = false;
-                        break;
-                    }
+                    if (pingQueue.Count == 0)
+                        return;
+
+                    targetInstanceId = pingQueue.Dequeue();
+                    // A change during the send must be able to schedule a follow-up.
+                    pendingPingTargets.Remove(targetInstanceId);
                 }
 
-                if (targetInstanceId != null)
-                {
-                    // Rate limiting to prevent overlap while staying fast
-                    var delaySinceLastPing = (DateTime.UtcNow - lastPingSent).TotalMilliseconds;
-                    if (delaySinceLastPing < PingIntervalMs)
-                    {
-                        await Task.Delay(PingIntervalMs - (int)delaySinceLastPing, cancellationToken).ConfigureAwait(false);
-                    }
+                var delaySinceLastPing = (DateTime.UtcNow - lastPingSent).TotalMilliseconds;
+                if (delaySinceLastPing < PingIntervalMs)
+                    await Task.Delay(PingIntervalMs - (int)delaySinceLastPing, cancellationToken).ConfigureAwait(false);
 
-                    await SendPingToTarget(targetInstanceId, cancellationToken).ConfigureAwait(false);
-                    lastPingSent = DateTime.UtcNow;
-                }
+                await SendPingToTarget(targetInstanceId, cancellationToken).ConfigureAwait(false);
+                lastPingSent = DateTime.UtcNow;
             }
         }
         catch (OperationCanceledException)
@@ -813,7 +804,12 @@ public sealed class XagmanPeerService : IDisposable
         }
         finally
         {
-            isPingSchedulerRunning = false;
+            lock (pingScheduleLock)
+            {
+                isPingSchedulerRunning = false;
+                // A broadcast may have arrived after the empty check but before shutdown.
+                StartPingSchedulerLocked(cancellationToken);
+            }
         }
     }
 

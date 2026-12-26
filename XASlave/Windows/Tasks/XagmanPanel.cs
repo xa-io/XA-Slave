@@ -3569,12 +3569,15 @@ public partial class SlaveWindow
                 ImGui.TableNextColumn();
                 var live = FreshXagmanLiveTrade(peer);
                 var recovering = live != null && (!string.IsNullOrEmpty(live.StopRequest) || !string.IsNullOrEmpty(live.ReadyRequest));
-                var status = !IsXagmanPeerFresh(peer) || (peer.LiveTrade != null && live == null)
+                // Idle display tolerates missed updates without relaxing trade or recovery checks.
+                var idle = peer.Status == XagmanStatus.Idle && peer.LiveTrade == null;
+                var fresh = IsXagmanPeerFresh(peer, idle ? 10.0 : 5.0);
+                var status = !fresh || (peer.LiveTrade != null && live == null)
                     ? global::XASlave.Localization.UiLocale.Get("SCA184496974204A0")
                     : recovering ? global::XASlave.Localization.UiLocale.Get("SCFBD7D86CBDFC3F0") : peer.Status.ToString();
                 if (live is { Retries: > 0 }) status += $" ({live.Retries}/3)";
                 ImGui.TextDisabled(status);
-                if (ImGui.IsItemHovered() && IsXagmanPeerFresh(peer) && !string.IsNullOrWhiteSpace(peer.StatusText))
+                if (ImGui.IsItemHovered() && fresh && !string.IsNullOrWhiteSpace(peer.StatusText))
                     ImGui.SetTooltip(peer.StatusText);
                 ImGui.TableNextColumn();
                 ImGui.TextDisabled(peer.CurrentWorld);
@@ -11145,7 +11148,7 @@ public partial class SlaveWindow
                     MeasureFrameworkUpdateStep("Xagman.ResumeStandbyOwnerOnTonyCall", () => TryResumeXagmanOwnerStandbyFromCallingTony());
             }
         }
-        var publishInterval = xagmanRunning ? 1.0 : 5.0;
+        var publishInterval = xagmanRunning ? 1.0 : 2.0;
         if ((!plugin.Configuration.XagmanOutsideNetworkHelper)
             && (DateTime.UtcNow - xagmanLastPresencePublishUtc).TotalSeconds >= publishInterval)
             MeasureFrameworkUpdateStep("Xagman.PublishPresence", PublishXagmanPresence);

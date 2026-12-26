@@ -24,6 +24,16 @@ public sealed class UpdatesWindow : Window
     {
         new VersionEntry
         {
+            Header = "v0.0.0.81 - 2026-12-26",
+            Lines =
+            [
+                "- Fixed Xagman > Trade Capacity Forecast: Older snapshots and variable visit order no longer turn capacity warnings yellow. Each Tony now shows whether they are full, rotating, receiving items or available.",
+                "- Updated Xagman > Trade Capacity Forecast: Last Logged In highlights Tonys in red after 45 days. Hover for the exact login time. Older inventory records still count toward regional forecasts.",
+                "- Fixed Xagman > Show Peers: Connected Franchise Owners could flicker between Idle and Unavailable. Idle clients now report every 2 seconds, and Tony allows 10 seconds between updates. Duplicate peer updates are combined. Active trade checks still use 5 seconds.",
+            ],
+        },
+        new VersionEntry
+        {
             Header = "v0.0.0.80 - 2026-12-25",
             Lines =
             [

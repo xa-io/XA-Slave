@@ -30800,4 +30800,19 @@ Nên làm khi FC cấp 6 trở lên để có quyền đấu giá lô đất.</v
   <data name="S41C0CDC1E4052D4F" xml:space="preserve">
     <value>Cần Saucy. Có thể dùng cả hai tùy chọn cùng lúc.</value>
   </data>
+  <data name="S211FA4C5D75B8418" xml:space="preserve">
+    <value>Đủ</value>
+  </data>
+  <data name="S599F6FCA8915CB35" xml:space="preserve">
+    <value>Đầy / Đổi lượt</value>
+  </data>
+  <data name="SE674447337E83C13" xml:space="preserve">
+    <value>Sẵn sàng</value>
+  </data>
+  <data name="SCE0CC8415D939A3A" xml:space="preserve">
+    <value>Gần hết chỗ</value>
+  </data>
+  <data name="SCA57F7A4DA7EC5D2" xml:space="preserve">
+    <value>Không đủ</value>
+  </data>
 </root>

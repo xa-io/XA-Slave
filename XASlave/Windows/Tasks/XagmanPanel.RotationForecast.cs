@@ -132,7 +132,8 @@ public partial class SlaveWindow
         plan.Concurrent = forecasts.Count(f => f.Items.Any(item =>
             MatchesXagmanProjectionRegion(group.GroupKey, item.GroupKey)
             && (item.IncomingToTonyQuantity > 0 || item.NeededFromTonyQuantity > 0 || item.AllAvailableRequestCount > 0))) > 1;
-        plan.Uncertain |= plan.Concurrent || group.GroupKey == "Unknown";
+        // Concurrent visits and older snapshots are advisories, not capacity limits.
+        plan.Uncertain |= group.GroupKey == "Unknown";
         if (visits.Any(v => !sizes.ContainsKey(v.Key))) plan.Missing = true;
         if (plan.Missing) return plan;
         var reserve = GetXagmanTonyGilMinimum();
@@ -228,7 +229,9 @@ public partial class SlaveWindow
             var baseline = xagmanPriorityTradeCapacityBaseline?.Groups.FirstOrDefault(g => g.GroupKey == group.GroupKey);
             if (baseline != null)
             {
-                plan.Uncertain |= baseline.Rotation.Missing || baseline.Rotation.Old || baseline.Rotation.Uncertain;
+                plan.Old |= baseline.Rotation.Old;
+                plan.Concurrent |= baseline.Rotation.Concurrent;
+                plan.Uncertain |= baseline.Rotation.Missing || baseline.Rotation.Uncertain;
                 plan.SupplyGap = baseline.Rotation.SupplyGap;
                 plan.GilSupplyGap = baseline.Rotation.GilSupplyGap;
                 plan.FirstSupplyOwner = baseline.Rotation.FirstSupplyOwner;
@@ -242,11 +245,7 @@ public partial class SlaveWindow
         return plan;
     }
 
-    private enum RotationSignal { Ready, Tight, Waiting, Short }
-
-    private static RotationSignal RotationResult(bool missing, bool uncertain, bool shortage, bool tight)
-        => missing ? RotationSignal.Waiting : uncertain ? RotationSignal.Tight :
-            shortage ? RotationSignal.Short : tight ? RotationSignal.Tight : RotationSignal.Ready;
+    private enum RotationSignal { Ready, Tight, Uncertain, Waiting, Short }
 
     private RotationSignal RotationStatus(XagmanTradeCapacityView view, XagmanTradeCapacityViewGroup group, bool supply)
     {
@@ -254,15 +253,20 @@ public partial class SlaveWindow
         var missing = plan.Missing || view.MissingForecastPeerCount > 0 || view.StaleForecastPeerCount > 0
             || view.StalePresencePeerCount > 0 || view.TruncatedForecastPeerCount > 0
             || group.UnknownTonyCount > 0 || group.UnknownOwnerCount > 0 || view.UnknownOwnerCount > 0;
-        var uncertain = plan.Old || view.DuplicateOwnerKeys.Count != 0;
-        var ignoreGil = plugin.Configuration.XagmanIgnoreGilShortfalls;
+        if (missing) return RotationSignal.Waiting;
+        if (view.DuplicateOwnerKeys.Count != 0) return RotationSignal.Uncertain;
+
         if (supply)
         {
-            var gap = plan.SupplyGap > 0 || (!ignoreGil && plan.GilSupplyGap > 0);
+            var ignoreGil = plugin.Configuration.XagmanIgnoreGilShortfalls;
+            if (plan.SupplyGap > 0 || (!ignoreGil && plan.GilSupplyGap > 0)) return RotationSignal.Short;
             var open = group.Items.Any(item => item.AllAvailableRequestCount > 0 && !(ignoreGil && IsXagmanGilItem(item.ItemId)));
-            return RotationResult(missing, uncertain, gap, open || plan.Uncertain);
+            return open || plan.Uncertain ? RotationSignal.Uncertain : RotationSignal.Ready;
         }
-        return RotationResult(missing, uncertain, plan.ExtraTonys > 0, plan.Uncertain || plan.Spare < 5);
+
+        if (plan.ExtraTonys > 0) return RotationSignal.Short;
+        if (plan.Spare < 5) return RotationSignal.Tight;
+        return plan.Uncertain ? RotationSignal.Uncertain : RotationSignal.Ready;
     }
 
     private RotationSignal OverallRotationStatus(XagmanTradeCapacityView view)
@@ -273,15 +277,16 @@ public partial class SlaveWindow
     {
         RotationSignal.Ready => new(0.4f, 1f, 0.4f, 1f),
         RotationSignal.Short => new(1f, 0.4f, 0.4f, 1f),
-        RotationSignal.Tight => new(1f, 0.8f, 0.3f, 1f),
+        RotationSignal.Tight or RotationSignal.Uncertain => new(1f, 0.8f, 0.3f, 1f),
         _ => new(0.65f, 0.65f, 0.65f, 1f),
     };
 
     private static string RotationLabel(RotationSignal signal) => signal switch
     {
-        RotationSignal.Ready => UiLocale.Get("S5FA7AAC5375C5815"),
-        RotationSignal.Short => UiLocale.Get("S91A7AE692DB73732"),
-        RotationSignal.Tight => UiLocale.Get("S6B95CAB318B4C9AB"),
+        RotationSignal.Ready => UiLocale.Get("S211FA4C5D75B8418"),
+        RotationSignal.Short => UiLocale.Get("SCA57F7A4DA7EC5D2"),
+        RotationSignal.Tight => UiLocale.Get("SCE0CC8415D939A3A"),
+        RotationSignal.Uncertain => UiLocale.Get("S6B95CAB318B4C9AB"),
         _ => UiLocale.Get("SF5E39F01AEF1AA42"),
     };
 
@@ -289,6 +294,25 @@ public partial class SlaveWindow
     {
         var status = OverallRotationStatus(view);
         ImGui.TextColored(RotationColor(status), $"{UiLocale.Get("SF15497F3FC358CF9")} - {RotationLabel(status)}");
+    }
+
+    private void DrawXagmanTonyLastLogin(string tony, DateTime nowUtc)
+    {
+        if (!TryGetXagmanForecastCharacterInfo(tony, out var info) || info.LastLoggedIn == DateTime.MinValue)
+        {
+            ImGui.TextDisabled(UiLocale.Get("S3973E022E93220F9"));
+            return;
+        }
+
+        var age = nowUtc - info.LastLoggedIn;
+        var days = Math.Max(0, age.Days);
+        var label = days == 1 ? UiLocale.Get("SFA665D95D29E83BC") : UiLocale.FormatKey("SAF78BEB0F18B8974", days);
+        if (age.TotalDays > 45.0)
+            ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), label);
+        else
+            ImGui.TextUnformatted(label);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(UiLocale.FormatKey("S4F55E7F945A50D21", info.LastLoggedIn.ToLocalTime()));
     }
 
     private void DrawXagmanRotation(XagmanTradeCapacityView view, XagmanTradeCapacityViewGroup group)
@@ -312,11 +336,12 @@ public partial class SlaveWindow
         var supplyOwner = plugin.Configuration.XagmanIgnoreGilShortfalls ? plan.FirstSupplyOwner : plan.FirstAnySupplyOwner;
         if (supplyOwner.Length > 0)
             ImGui.TextColored(RotationColor(supply), $"{UiLocale.Get("SBF428D3FF5C6E4DE")} - {UiLocale.Get("S37DF5E776DB7ECA8")} - {GetDisplayCharacterKey(supplyOwner, mask)}");
-        using var table = ImRaii.Table($"XagmanRotation##{group.GroupKey}", 7,
+        using var table = ImRaii.Table($"XagmanRotation##{group.GroupKey}", 8,
             ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollX | ImGuiTableFlags.ScrollY,
             ScaledVector(0f, Math.Clamp((plan.Rows.Count + 1) * 25f + 20f, 75f, 260f)));
         if (!table) return;
         UiNative.TableSetupColumn(UiLocale.Native("SC5A8D95238CD3EE8"), ImGuiTableColumnFlags.WidthFixed, Scale(190f));
+        UiNative.TableSetupColumn(UiLocale.Native("S497351C18DB9E57E"), ImGuiTableColumnFlags.WidthFixed, Scale(120f));
         UiNative.TableSetupColumn(UiLocale.Native("S145067574B593EB0"), ImGuiTableColumnFlags.WidthFixed, Scale(90f));
         UiNative.TableSetupColumn(UiLocale.Native("S87ED6E6AB08EB1C7"), ImGuiTableColumnFlags.WidthFixed, Scale(90f));
         UiNative.TableSetupColumn(UiLocale.Native("SA3C6DCDA40FB34A8"), ImGuiTableColumnFlags.WidthFixed, Scale(90f));
@@ -324,11 +349,14 @@ public partial class SlaveWindow
         UiNative.TableSetupColumn(UiLocale.Native("S5185BC2896848871"), ImGuiTableColumnFlags.WidthFixed, Scale(200f));
         UiNative.TableSetupColumn(UiLocale.Native("S920E413C7D411B61"), ImGuiTableColumnFlags.WidthFixed, Scale(150f));
         UiNative.TableHeadersRow();
+        var nowUtc = DateTime.UtcNow;
         foreach (var row in plan.Rows)
         {
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(GetDisplayCharacterKey(row.Tony, mask));
+            ImGui.TableNextColumn();
+            DrawXagmanTonyLastLogin(row.Tony, nowUtc);
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(row.Start.ToString());
             ImGui.TableNextColumn();
@@ -340,9 +368,15 @@ public partial class SlaveWindow
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(row.RotationOwner.Length == 0 ? "-" : GetDisplayCharacterKey(row.RotationOwner, mask));
             ImGui.TableNextColumn();
-            var status = row == plan.Rows.Last() && plan.ExtraTonys > 0 ? collection
-                : row.Free < 5 || row.RotationOwner.Length > 0 || plan.Uncertain || plan.Old || view.DuplicateOwnerKeys.Count > 0 ? RotationSignal.Tight : RotationSignal.Ready;
-            ImGui.TextColored(RotationColor(status), RotationLabel(status));
+            if (row == plan.Rows.Last() && plan.ExtraTonys > 0)
+                ImGui.TextColored(RotationColor(collection), RotationLabel(collection));
+            else if (row.Free == 0 || row.RotationOwner.Length > 0)
+                ImGui.TextColored(RotationColor(RotationSignal.Tight), UiLocale.Get("S599F6FCA8915CB35"));
+            else if (row.Free < 5)
+                ImGui.TextColored(RotationColor(RotationSignal.Tight), RotationLabel(RotationSignal.Tight));
+            else
+                ImGui.TextColored(RotationColor(RotationSignal.Ready),
+                    row.Received == 0 ? UiLocale.Get("SE674447337E83C13") : RotationLabel(RotationSignal.Ready));
         }
     }
 

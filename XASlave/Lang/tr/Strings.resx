@@ -30800,4 +30800,19 @@ Arsa tekliflerine erişebilmek için bunu 6. rütbe ve üzerindeyken yapmak en i
   <data name="S41C0CDC1E4052D4F" xml:space="preserve">
     <value>Saucy gerekir. İki seçenek birlikte kullanılabilir.</value>
   </data>
+  <data name="S211FA4C5D75B8418" xml:space="preserve">
+    <value>Yeterli</value>
+  </data>
+  <data name="S599F6FCA8915CB35" xml:space="preserve">
+    <value>Dolu / Değişim</value>
+  </data>
+  <data name="SE674447337E83C13" xml:space="preserve">
+    <value>Kullanılabilir</value>
+  </data>
+  <data name="SCE0CC8415D939A3A" xml:space="preserve">
+    <value>Sınırlı</value>
+  </data>
+  <data name="SCA57F7A4DA7EC5D2" xml:space="preserve">
+    <value>Yetersiz</value>
+  </data>
 </root>
